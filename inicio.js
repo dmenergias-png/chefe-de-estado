@@ -1,7 +1,9 @@
 // A abertura, a escolha do país, do mundo e do seu personagem, o menu, a busca, as ajudas e o começo de tudo.
 {
   const T = Tela, { $, PAIS, TUDO, JOGAVEIS, band, em, esc, dados } = T, plano = { pais: null, cen: 'hoje', nivel: 'facil', obj: 'eco' }; let outra = null, naCapa = false;
-  const REGRA = { eco: 'eco', voz: 'mundo', paz: 'defesa', perigo: 'escudo' };
+  const REGRA = { eco: 'eco', povo: 'aprov', cofre: 'caixa', fartura: 'energia', voz: 'mundo', comercio: 'comercio', amigos: 'visita', respeito: 'prest', paz: 'paz', bloco: 'alianca', forca: 'forca', bomba: 'ogivas', segredo: 'agencia', imperio: 'preparar', vitoria: 'guerra' };
+  // a lista de objetivos, em grupos, para começar a partida, trocar no meio dela ou escolher o do próximo mandato
+  T.acoes.listaObjetivos = (cen, toque, atual, extra = () => '') => { const l = T.acoes.objetivos(cen); return [...new Set(l.map(([, o]) => o.grupo))].map(g => `<h3 class="grupo-obj">${g === 'Este mundo' ? CENARIOS[cen].nome : g}</h3><div class="objetivos" role="group" aria-label="Objetivos: ${g}">${l.filter(([, o]) => o.grupo === g).map(([k, o]) => `<button type="button" data-g="${toque}:${k}"${atual === undefined ? '' : ` aria-pressed="${atual === k}"`}>${Icone(o.ic)}<span><b>${o.nome}</b><small>${o.sobre}</small>${extra(k)}</span></button>`).join('')}</div>`).join(''); };
   T.acoes.objetivos = cen => Object.entries(Regras.OBJETIVOS).filter(([k]) => k !== 'perigo' || CENARIOS[cen].perigo).map(([k, o]) => [k, { ...o, ic: k === 'perigo' ? 'perigo-' + cen : REGRA[k] }]);
 
   // ---------- abertura ----------
@@ -45,7 +47,7 @@
   // ---------- 3: o desafio ----------
   function desafio() {
     const y = $('#palco').scrollTop, ja = !!$('.desafio'), caras = { facil: 2, medio: 1, dificil: -1, impossivel: -2 };
-    T.noPalco(`<div class="passo desafio">${cabeca(3, 'Qual é o desafio?', '', 'cenarios')}<h2>Dificuldade</h2><div class="dificuldades" role="group" aria-label="Dificuldade">${Object.entries(Regras.NIVEIS).map(([k, n]) => `<button type="button" data-g="dificuldade:${k}" aria-pressed="${plano.nivel === k}"><span class="retrato">${Rostos.meuSvg(caras[k])}</span><b>${n.nome}</b><small>${n.sobre}</small></button>`).join('')}</div><h2>Objetivo do mandato</h2><div class="objetivos" role="group" aria-label="Objetivo">${T.acoes.objetivos(plano.cen).map(([k, o]) => `<button type="button" data-g="objetivo:${k}" aria-pressed="${plano.obj === k}">${Icone(o.ic)}<span><b>${o.nome}</b><small>${o.sobre}</small></span></button>`).join('')}</div><p class="nota">O objetivo cumprido vale votos no fim. Não cumprir não acaba com a partida.</p><div class="rodape"><button type="button" class="principal" data-g="personagem">Continuar</button></div></div>`, 'claro'); if (ja) $('#palco').scrollTop = y;
+    T.noPalco(`<div class="passo desafio">${cabeca(3, 'Qual é o desafio?', '', 'cenarios')}<h2>Dificuldade</h2><div class="dificuldades" role="group" aria-label="Dificuldade">${Object.entries(Regras.NIVEIS).map(([k, n]) => `<button type="button" data-g="dificuldade:${k}" aria-pressed="${plano.nivel === k}"><span class="retrato">${Rostos.meuSvg(caras[k])}</span><b>${n.nome}</b><small>${n.sobre}</small></button>`).join('')}</div><h2>Objetivo do mandato</h2><p class="nota">O objetivo cumprido vale votos no fim. Não cumprir não acaba com a partida, e dá para mudar de objetivo 2 vezes por mandato.</p>${T.acoes.listaObjetivos(plano.cen, 'objetivo', plano.obj)}<div class="rodape"><button type="button" class="principal" data-g="personagem">Continuar</button></div></div>`, 'claro'); if (ja) $('#palco').scrollTop = y;
   }
 
   // ---------- 4: você ----------

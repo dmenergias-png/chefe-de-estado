@@ -41,7 +41,7 @@ const Final = (() => {
   }
   function outroMandato(obj) {
     const j = e(); if (obj) { T.poe(Regras.segue(j, obj)); T.noPalco(''); Sons.toca('posse'); T.acoes.casa(); Mapa.vai(j.pais, { perto: .8, ms: 0 }); T.avisa(`Começa o ${j.mandato + 1}º mandato. O mundo continua do jeito que ficou.`); return; }
-    T.noPalco(`<div class="passo"><header><h1 tabindex="-1">O próximo mandato</h1><p>O mundo continua do jeito que ficou, e o povo espera mais de quem já tem experiência. Qual vai ser o objetivo?</p></header><div class="objetivos">${T.acoes.objetivos(j.cen).map(([k, o]) => `<button type="button" data-g="outromandato:${k}">${Icone(o.ic)}<span><b>${o.nome}</b><small>${o.sobre}</small></span></button>`).join('')}</div><div class="rodape"><button type="button" class="segunda" data-g="fim">Voltar</button></div></div>`, 'noite');
+    T.noPalco(`<div class="passo"><header><h1 tabindex="-1">O próximo mandato</h1><p>O mundo continua do jeito que ficou, e o povo espera mais de quem já tem experiência. Qual vai ser o objetivo?</p></header>${T.acoes.listaObjetivos(j.cen, 'outromandato')}<div class="rodape"><button type="button" class="segunda" data-g="fim">Voltar</button></div></div>`, 'noite');
   }
 
   // ---------- a história do governo ----------

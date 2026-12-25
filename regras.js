@@ -94,7 +94,7 @@ const Regras = (() => {
     };
     Exercito.comeca(e); Secreto.comeca(e); Mundo.comeca(e); comecos(e); e.hist.push(foto(e)); e.crise = tiraCrise(e, true); return e;
   }
-  const comecos = e => { e.pib0 = e.pib; e.inicio = e.mes; e.comeco = { caixa: e.caixa, eco: e.eco, aprov: e.aprov, forca: e.forca, prest: e.prest, tensao: e.tensao, perigo: e.perigo }; e.onu0 = e.onu.sim; };
+  const comecos = e => { e.pib0 = e.pib; e.inicio = e.mes; e.comeco = { caixa: e.caixa, eco: e.eco, aprov: e.aprov, forca: e.forca, prest: e.prest, tensao: e.tensao, perigo: e.perigo, res: e.res.slice() }; e.onu0 = e.onu.sim; };
 
   // ---------- crises e propostas ----------
   // junta o texto pronto com os países da vez; op pode depender da situação
@@ -159,12 +159,34 @@ const Regras = (() => {
 
   // ---------- objetivos ----------
   const cresceu = e => (e.pib / e.pib0 - 1) * 100, normal = e => ((1 + e.base.eco / 1200) ** MANDATO - 1) * 100;
+  // ve: como vai cada item ([nome, valor, meta, unidade, 1 se precisa ficar abaixo]); regra: o que mais precisa valer; aviso: por que já não dá
+  const conta = (e, t) => e.trat.filter(x => x.t === t).length, porNivel = (e, ...v) => v[Object.keys(NIVEIS).indexOf(e.nivel)];
+  const objetivo = (grupo, nome, sobre, itens, regra, aviso) => ({ grupo, nome, sobre, ve(e) { const l = itens(e); return { feito: l.every(([, v, m, , menor]) => menor ? v < m : v >= m) && (!regra || regra(e)), itens: l, aviso: aviso ? aviso(e) : '' }; } });
   const OBJETIVOS = {
-    eco: { nome: 'Potência econômica', sobre: 'Fazer a economia crescer bem mais do que o normal do seu país.', ve(e) { const meta = normal(e) + nivel(e).meta, v = cresceu(e); return { feito: v >= meta, itens: [['Crescimento no mandato', v, meta, '%']] }; } },
-    voz: { nome: 'Voz do mundo', sobre: 'Fazer 2 alianças novas e aprovar 3 propostas na ONU.', ve(e) { const a = e.trat.filter(t => t.t === 'alianca' && t.desde >= e.inicio && t.desde >= 0).length, o = e.onu.sim - e.onu0; return { feito: a >= 2 && o >= 3, itens: [['Alianças novas', a, 2, ''], ['Propostas aprovadas', o, 3, '']] }; } },
-    paz: { nome: 'Paz armada', sobre: 'Terminar sem guerra no seu território, com a tensão mundial abaixo de 35 e sem perder Forças.', ve(e) { return { feito: e.tensao < 35 && !e.invadido && !e.guerras.length && e.forca >= e.comeco.forca - 1, itens: [['Tensão mundial', e.tensao, 35, '', 1], ['Forças', e.forca, e.comeco.forca, '']], aviso: e.invadido ? 'Seu território já foi invadido neste mandato.' : '' }; } },
-    perigo: { nome: 'Vencer o perigo', sobre: 'Terminar o mandato com o perigo do cenário abaixo de 25.', ve(e) { return { feito: e.perigo < 25, itens: [[cenario(e).perigo ? cenario(e).perigo.nome : 'Perigo', e.perigo, 25, '', 1]] }; } }
+    perigo: objetivo('Este mundo', 'Vencer o perigo', 'Terminar o mandato com o perigo do cenário abaixo de 25.', e => [[cenario(e).perigo ? cenario(e).perigo.nome : 'Perigo', e.perigo, 25, '', 1]]),
+    eco: objetivo('Em casa', 'Potência econômica', 'Fazer a economia crescer bem mais do que o normal do seu país.', e => [['Crescimento no mandato', cresceu(e), normal(e) + nivel(e).meta, '%']]),
+    povo: objetivo('Em casa', 'Querido pelo povo', 'Terminar com a aprovação lá em cima.', e => [['Aprovação', e.aprov, porNivel(e, 72, 64, 54, 44), '']]),
+    cofre: objetivo('Em casa', 'Cofre cheio', 'Guardar dinheiro para o futuro, sem largar o povo.', e => [['Caixa, em parte da economia', e.caixa, porNivel(e, 6, 5, 2, -4), '%'], ['Aprovação', e.aprov, porNivel(e, 50, 45, 42, 35), '']]),
+    fartura: objetivo('Em casa', 'País que se basta', 'Investir em energia, comida, indústria e tecnologia até depender menos dos outros.', e => [['Pontos ganhos nos quatro recursos', e.res.reduce((t, x, i) => t + x - ((e.comeco.res || e.res0)[i]), 0), porNivel(e, 160, 170, 170, 120), '']]),
+    voz: objetivo('Com o mundo', 'Voz do mundo', 'Fazer 2 alianças novas e aprovar 3 propostas na ONU.', e => [['Alianças novas', e.trat.filter(t => t.t === 'alianca' && t.desde >= e.inicio && t.desde >= 0).length, 2, ''], ['Propostas aprovadas', e.onu.sim - e.onu0, 3, '']]),
+    comercio: objetivo('Com o mundo', 'Rei do comércio', 'Terminar com muitos acordos comerciais valendo ao mesmo tempo.', e => [['Acordos comerciais', conta(e, 'comercio'), porNivel(e, 9, 10, 11, 11), '']]),
+    amigos: objetivo('Com o mundo', 'Amigo de todos', 'Terminar com muitos países que gostam de verdade de você.', e => [['Países com relação acima de 40', Mundo.ativos(e).filter(p => Mundo.relacao(e, p.id) >= 40).length, 9, '']]),
+    respeito: objetivo('Com o mundo', 'Nome respeitado', 'Virar um dos países mais ouvidos do planeta.', e => [['Prestígio', e.prest, porNivel(e, 84, 88, 88, 84), '']]),
+    paz: objetivo('Com o mundo', 'Paz armada', 'Terminar sem guerra no seu território, com a tensão mundial abaixo de 50 e sem perder Forças.', e => [['Tensão mundial', e.tensao, 50, '', 1], ['Forças', e.forca, e.comeco.forca - 1, '']], e => !e.invadido && !e.guerras.length, e => e.invadido ? 'Seu território já foi invadido neste mandato.' : ''),
+    bloco: objetivo('Poder', 'Grande aliança', 'Juntar um bloco de aliados que promete lutar junto.', e => [['Alianças de defesa', conta(e, 'alianca'), 4, '']]),
+    forca: objetivo('Poder', 'Potência militar', 'Deixar o exército muito mais forte do que no começo.', e => [['Forças', e.forca, Math.min(95, Math.round(e.comeco.forca) + porNivel(e, 18, 18, 16, 14)), '']]),
+    bomba: objetivo('Poder', 'Potência nuclear', 'Terminar com armas nucleares e o escudo antimísseis completo.', e => [['Programa nuclear, em etapas', e.arm.nuc, 4, ''], ['Escudo antimísseis, em etapas', e.arm.escudo, 3, '']], e => e.arm.ogivas > 0),
+    segredo: objetivo('Poder', 'Olhos em toda parte', 'Completar a agência secreta e a defesa digital, e ter espiões em 3 países.', e => [['Agência secreta, em etapas', e.sec, 3, ''], ['Defesa digital, em etapas', e.digital, 3, ''], ['Países com espiões seus', Mundo.ativos(e).filter(p => Secreto.sabe(e, p.id)).length, 3, '']]),
+    imperio: objetivo('Poder', 'Império', 'Terminar com 2 países ocupados. O mundo não vai gostar.', e => [['Países ocupados', e.ocup.length, 2, '']]),
+    vitoria: objetivo('Poder', 'Vencer a guerra mundial', 'Entrar numa guerra mundial e levar o seu bloco à vitória.', e => [['Guerras mundiais vencidas', (e.mundiais || []).filter(m => m.como === 'vitoria' && !m.neutro && m.ate >= e.inicio).length, 1, '']])
   };
+  // dá para trocar de objetivo 2 vezes por mandato, e só até faltar um ano para a votação
+  const TROCA = 12, TROCAS = 2, restam = e => TROCAS - (e.trocas || 0), podeTrocar = e => !e.fim && restam(e) > 0 && e.ate - e.mes > TROCA;
+  function trocaObjetivo(e0, k) {
+    const o = OBJETIVOS[k]; if (!o || k === e0.obj || !podeTrocar(e0) || (k === 'perigo' && !cenario(e0).perigo)) return e0;
+    const e = copia(e0); e.obj = k; e.trocas = (e.trocas || 0) + 1; marco(e, `O governo {do:M} mudou o objetivo do mandato: ${o.nome.toLowerCase()}.`, {}, 2); return e;
+  }
+
 
   // ---------- votação no fim do mandato ----------
   function partesVoto(e) {
@@ -177,7 +199,7 @@ const Regras = (() => {
   // quem vence pode seguir para outro mandato, com o mundo do jeito que ficou
   function segue(e0, obj) {
     if (!e0.voto || !e0.voto.ganhou) return e0;
-    const e = copia(e0); Object.assign(e, { fim: null, voto: null, mandato: e.mandato + 1, ate: e.ate + MANDATO, obj, acoes: 3, feitas: [], campanha: 0, invadido: 0, adiou: 0 });
+    const e = copia(e0); Object.assign(e, { fim: null, voto: null, mandato: e.mandato + 1, ate: e.ate + MANDATO, obj, acoes: 3, feitas: [], campanha: 0, invadido: 0, adiou: 0, trocas: 0 });
     muda(e, 'aprov', 6, 'Vitória na votação'); comecos(e); e.crise = tiraCrise(e, true); return e;
   }
 
@@ -237,5 +259,5 @@ const Regras = (() => {
     if (e.mes === e.ate - 2 && !e.adiou) e.fila.push({ id: 'p-campanha' });
     e.crise = e.fila.shift() || tiraCrise(e) || Mundo.proposta(e); return e;
   }
-  return { GRUPO_ARMAS: 'Exército e armas', emGuerra, protegido, atualiza, cenario, MANDATO, VERSAO, LIMITE_DIVIDA, FAIXA, ORCAMENTO, ACOES, OBJETIVOS, NIVEIS, nivel, lim, copia, pais, dado, sorteia, muda, aplica, marco, cansa, peso, sistema, confere, cresceu, normal, nova, roteiro, acoes, agir, orcamento, decide, contas, avanca, segue, partesVoto };
+  return { GRUPO_ARMAS: 'Exército e armas', emGuerra, protegido, atualiza, cenario, MANDATO, VERSAO, LIMITE_DIVIDA, FAIXA, ORCAMENTO, ACOES, OBJETIVOS, TROCA, restam, podeTrocar, trocaObjetivo, NIVEIS, nivel, lim, copia, pais, dado, sorteia, muda, aplica, marco, cansa, peso, sistema, confere, cresceu, normal, nova, roteiro, acoes, agir, orcamento, decide, contas, avanca, segue, partesVoto };
 })();

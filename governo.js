@@ -19,7 +19,7 @@ const Governo = (() => {
       if (no === 1) poe('Você tem 3 ações por mês. Obras e reformas demoram, mas rendem. Comece cedo.', 'acoes', 'Ver as ações', 1);
       if (no === 2) poe('O orçamento muda sem gastar ação. Um pouco mais para obras acelera a economia.', 'orcamento', 'Abrir o orçamento', 1);
       if (no === 3) poe('Acordos comerciais fazem a economia crescer todo mês. Procure quem precisa do que a gente tem.', 'mundo', 'Ver os países', 1);
-      if (no === 5) poe('De vez em quando, confira as metas: o objetivo cumprido vale votos.', 'metas', 'Ver as metas', 1);
+      if (no === 5) poe('De vez em quando, confira as metas: o objetivo cumprido vale votos, e você pode mudar de objetivo 2 vezes.', 'metas', 'Ver as metas', 1);
     }
     if (r && rr < -45 && !g) poe(`O governo ${T.com('do', r)} está cada vez mais contra nós. Visitas e um pacto evitam uma guerra.`, 'pais:' + r.id, 'Ver o país', -1);
     if (g && Guerra.chance(j, g, 'empate').chance > .6) poe(`O outro lado parece aceitar a paz com ${T.O(PAIS[g.com])}. É uma boa hora.`, 'guerra:' + g.com, 'Ver a guerra', 1);
@@ -32,7 +32,7 @@ const Governo = (() => {
   const balao = () => { const d = T.dados.semDicas ? null : conselho(); return d ? `<div class="conselho"><span class="retrato">${Rostos.conselheira(d.h || 1)}</span><p>${d.t} <button type="button" class="elo" data-g="${d.tela}">${d.bt}</button></p></div>` : ''; };
 
   // ---------- o mês ----------
-  function progresso(j) { const o = Regras.OBJETIVOS[j.obj].ve(j); if (o.feito) return 1; const l = o.itens.map(([, v, m, , menor]) => menor ? (v < m ? 1 : Math.max(0, 1 - (v - m) / (100 - m))) : Math.max(0, Math.min(1, v / m))); return Math.min(.99, l.reduce((t, x) => t + x, 0) / l.length); }
+  function progresso(j, k = j.obj) { const o = Regras.OBJETIVOS[k].ve(j); if (o.feito) return 1; const l = o.itens.map(([, v, m, , menor]) => menor ? (v < m ? 1 : Math.max(0, 1 - (v - m) / (100 - m))) : Math.max(0, Math.min(1, v / m))); return Math.min(.99, l.reduce((t, x) => t + x, 0) / l.length); }
   function casa() {
     const j = e(); if (!j) return T.acoes.capa(); if (j.fim) return T.acoes.fim(); if (j.mundial && !j.mundial.visto) return T.acoes.abertura(); if ((j.mundiais || []).some(m => !m.visto)) return T.acoes.epilogo(); T.relacoes(false); Mapa.seleciona(null); Vivo.foco(null);
     const r = Regras.roteiro(j), c = Regras.contas(j), n = j.acoes, g = j.guerras.length, W = j.mundial, mundo = W ? 'Em guerra' : g ? 'Em guerra' : j.outras.length ? 'Guerra lá fora' : j.rival ? 'Há um rival' : T.vezes(j.trat.length, 'tratado', 'tratados');
@@ -111,12 +111,20 @@ const Governo = (() => {
   }
 
   // ---------- metas e previsão da votação ----------
+  function objetivos() {
+    const j = e(); if (!Regras.podeTrocar(j)) return metas(); const quanto = k => { const p = Math.round(progresso(j, k) * 100); return `<span class="andamento"><i><u style="width:${p}%"></u></i>${p >= 100 ? 'Cumprido até aqui' : p + '%'}</span>`; };
+    T.mostra(`${titulo('Mudar o objetivo', 'metas', 'metas')}<div class="corpo"><p class="apoio">Você está seguindo “${Regras.OBJETIVOS[j.obj].nome}”. ${Regras.restam(j) > 1 ? 'Você pode mudar 2 vezes' : 'Você ainda pode mudar 1 vez'}, até ${data(j.ate - Regras.TROCA - 1).toLowerCase()}. A barra mostra como você já está em cada um.</p>${T.acoes.listaObjetivos(j.cen, 'trocaobjetivo', j.obj, quanto)}</div>`, { classe: 'cheio' });
+  }
+  function trocaObjetivo(k, ja) {
+    const j = e(), O = Regras.OBJETIVOS[k]; if (!O || k === j.obj) return; if (!Regras.podeTrocar(j)) return metas();
+    if (ja !== 'sim') return T.abre(`<div class="topo-caixa">${Icone('metas')}<div><h2 tabindex="-1">Mudar o objetivo?</h2><p>${O.nome}</p></div></div><p class="historia">${O.sobre}</p><p class="nota">${Regras.restam(j) > 1 ? 'Depois desta, sobra 1 mudança neste mandato.' : 'Esta é a última mudança deste mandato.'}</p><button type="button" class="principal" data-g="trocaobjetivo:${k}:sim">Mudar</button><button type="button" class="segunda" data-g="fecha">Voltar</button>`, 'proposta');
+    T.fecha(); const n = Regras.trocaObjetivo(j, k); if (n !== j) { T.poe(n); Sons.toca('bom'); T.avisa(`Novo objetivo: ${Regras.OBJETIVOS[k].nome}.`); } metas(); }
   function metas() {
     const j = e(), O = Regras.OBJETIVOS[j.obj], o = O.ve(j), partes = Regras.partesVoto(j), pct = Math.max(8, Math.min(92, 50 + partes.reduce((t, p) => t + p[1], 0))), falta = j.ate - j.mes, quem = { eleicao: 'Quem decide é o povo, nas urnas.', parlamento: 'Quem decide é o parlamento, de olho nas pesquisas.', partido: 'Quem decide é o congresso do partido.' }[Regras.sistema(j.pais)];
-    T.mostra(`${titulo('Metas', 'casa', 'metas')}<div class="corpo"><section class="objetivo"><h3>${O.nome}${o.feito ? '<em>Cumprido até aqui</em>' : ''}</h3><p class="apoio">${O.sobre}</p>${o.itens.map(([n, v, m, u, menor]) => { const max = menor ? 100 : Math.max(m * 1.25, v, 1), f = x => T.num(x, u ? 1 : 0) + u; return `<div class="meta ${(menor ? v < m : v >= m) ? 'ok' : ''}"><p><span>${n}</span><b>${f(v)}</b></p><i><u style="width:${Math.max(0, Math.min(100, v / max * 100))}%"></u><s style="left:${Math.min(100, m / max * 100)}%"></s></i><small>${menor ? 'Precisa ficar abaixo de' : 'Meta:'} ${f(m)}</small></div>`; }).join('')}${o.aviso ? `<p class="aviso">${o.aviso}</p>` : ''}<p class="nota">Cumprir o objetivo vale 5 pontos na votação.</p></section>
+    T.mostra(`${titulo('Metas', 'casa', 'metas')}<div class="corpo"><section class="objetivo"><h3>${O.nome}${o.feito ? '<em>Cumprido até aqui</em>' : ''}</h3><p class="apoio">${O.sobre}</p>${o.itens.map(([n, v, m, u, menor]) => { const max = menor ? 100 : Math.max(m * 1.25, v, 1), f = x => T.num(x, u ? 1 : 0) + u; return `<div class="meta ${(menor ? v < m : v >= m) ? 'ok' : ''}"><p><span>${n}</span><b>${f(v)}</b></p><i><u style="width:${Math.max(0, Math.min(100, v / max * 100))}%"></u><s style="left:${Math.min(100, m / max * 100)}%"></s></i><small>${menor ? 'Precisa ficar abaixo de' : 'Meta:'} ${f(m)}</small></div>`; }).join('')}${o.aviso ? `<p class="aviso">${o.aviso}</p>` : ''}<p class="nota">Cumprir o objetivo vale 5 pontos na votação.</p>${Regras.podeTrocar(j) ? `<button type="button" class="segunda" data-g="mudaobjetivo">${Icone('metas')}Mudar o objetivo</button><p class="nota">${Regras.restam(j) > 1 ? 'Você pode mudar 2 vezes neste mandato.' : 'Você ainda pode mudar 1 vez neste mandato.'}</p>` : j.fim ? '' : `<p class="nota">${Regras.restam(j) < 1 ? 'Você já mudou o objetivo 2 vezes neste mandato.' : 'No último ano antes da votação, o objetivo não muda mais.'}</p>`}</section>
       <section><h3>Se a votação fosse hoje</h3><p class="grande ${pct >= 50 ? 'bom' : 'ruim'}">${T.num(pct)}%</p><div class="urna"><u style="width:${pct}%"></u><s></s></div><p class="apoio">Você precisa de 50%. A votação é em ${data(j.ate).toLowerCase()}, daqui a ${T.vezes(falta, 'mês', 'meses')}. ${quem}</p><ul class="motivos">${partes.sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).map(([n, v]) => `<li><span>${n}</span><b class="${v > 0 ? 'bom' : 'ruim'}">${sinal('aprov', v)}</b></li>`).join('')}</ul></section></div>`, { classe: 'cheio' });
   }
 
-  em('casa', casa); em('crise', crise); em('decide', decide); em('acoes', acoes); em('age', age); em('orcamento', orcamento); em('nivel', nivel); em('medidor', medidor); em('jornal', jornal); em('avanca', avanca); em('metas', metas);
+  em('casa', casa); em('crise', crise); em('decide', decide); em('acoes', acoes); em('age', age); em('orcamento', orcamento); em('nivel', nivel); em('medidor', medidor); em('jornal', jornal); em('avanca', avanca); em('metas', metas); em('mudaobjetivo', objetivos); em('trocaobjetivo', trocaObjetivo);
   return { botoes, pessoa, progresso, reage, foto, lista };
 })();
