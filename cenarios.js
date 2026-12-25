@@ -2,6 +2,18 @@
 // passo: quanto cresce por mês; area: o gasto que segura (freio); eco e aprov: o peso do perigo cheio sobre a economia e a aprovação.
 const CENARIOS = {
   hoje: { nome: 'Mundo de hoje', sobre: 'O mundo como ele é, com notícias reais para acompanhar.', cor: '#1f6f93', tensao: 38 },
+  mundial: { nome: 'Guerra mundial', sobre: 'O conflito começa logo no primeiro mês. Escolha aliados, comande as frentes e decida como termina.', cor: '#4d5b34', tensao: 82, guerra: 1 },
+  nuclear: {
+    nome: 'Guerra nuclear', sobre: 'Espiões, ataques cibernéticos e dedos perto do botão. Cada noite pode ser a mais longa.', cor: '#8a3324', tensao: 60, crises: .66,
+    // guerra: quando o relógio chega a 100, a partida não acaba; começa a guerra mundial
+    perigo: { nome: 'Relógio do fim', inicio: 26, passo: 3.6, area: 'defesa', freio: .6, eco: -1.6, aprov: -8, guerra: 1 },
+    fim: ['Meia-noite', 'O relógio chegou ao fim, e o mundo esperou o amanhecer.'],
+    acoes: {
+      linha: { nome: 'Linha direta', custo: .03, ef: { perigo: -5, tensao: -3 }, sobre: 'Um telefone vermelho entre você e quem tem as ogivas.' },
+      desarme: { nome: 'Tratado de desarmamento', custo: .06, ef: { perigo: -8, prest: 3, forca: -2 }, sobre: 'Todos guardam algumas armas, você também.' }
+    },
+    noticias: [['Um submarino {do:A} apareceu onde não devia.', { perigo: 2, tensao: 2 }], ['Hackers pararam os trens {do:A} por um dia inteiro.', { eco: -.1, perigo: 1 }], ['Um espião {do:B} foi trocado por outro numa ponte, de madrugada.', { tensao: -2 }], ['O governo {do:A} testou um míssil de longo alcance.', { perigo: 3, tensao: 2 }], ['Inspetores entraram numa base {do:A} pela primeira vez.', { perigo: -3 }]]
+  },
   ia: {
     nome: 'Domínio da IA', sobre: 'As máquinas pensam cada vez mais. A economia adora. Mas quem manda?', cor: '#5b4bb3', tensao: 31,
     perigo: { nome: 'Poder das máquinas', inicio: 12, passo: 3, area: 'saude', freio: .5, eco: 1.6, aprov: -18 },
@@ -159,5 +171,42 @@ CRISES.push(
   { cen: 'desastres', id: 'des-lugar', t: 'Reconstruir onde?', x: 'A mesma cidade foi destruída pela terceira vez. Os moradores querem voltar.', op: [
     { t: 'Mudar a cidade de lugar', x: 'As primeiras ruas são desenhadas num terreno alto.', ef: { caixa: -.5, aprov: -3, perigo: -11 } },
     { t: 'Reconstruir mais forte', x: 'As casas novas têm pilares de aço.', ef: { caixa: -.4, aprov: 3, perigo: -5 } },
-    { t: 'Dar dinheiro a cada família', x: 'Cada um faz como pode, quase sempre no mesmo lugar.', ef: { caixa: -.2, aprov: 2, perigo: 4 } }] }
+    { t: 'Dar dinheiro a cada família', x: 'Cada um faz como pode, quase sempre no mesmo lugar.', ef: { caixa: -.2, aprov: 2, perigo: 4 } }] },
+  // ---------- guerra nuclear ----------
+  { cen: 'nuclear', id: 'nuc-alarme', t: 'Cinco pontos no radar', x: 'O radar mostra cinco mísseis {do:A} a caminho. O sistema tem três semanas de uso. Você tem oito minutos.', op: [
+    { t: 'Esperar mais um minuto', x: 'O minuto mais comprido da história passa. Eram cinco gansos e um erro de programa.', ef: { perigo: -5, aprov: 1, prest: 2 } },
+    { t: 'Colocar os aviões no ar', x: 'Os aviões sobem, e do outro lado alguém também vê pontos num radar.', ef: { perigo: 8, tensao: 5, forca: 1 } },
+    { t: 'Ligar para o outro lado', x: '“Vocês atiraram?”, você pergunta. “Não. E vocês?” Os dois desligam sem dormir.', ef: { perigo: -3, relA: 6, tensao: -1 } }] },
+  { cen: 'nuclear', id: 'nuc-toupeira', t: 'Há alguém entre nós', x: 'Os códigos do seu exército estão chegando ao governo {do:A}. Só quatro pessoas sabiam. Uma delas janta com você às quintas.', op: [
+    { t: 'Passar um segredo falso a cada um', x: 'Na segunda-feira, um dos segredos falsos aparece do outro lado. Era quem trazia a sobremesa.', ef: { caixa: -.05, perigo: -6, relA: -6 } },
+    { t: 'Prender os quatro', x: 'O vazamento para. Três famílias nunca vão perdoar você.', ef: { aprov: -5, perigo: -5, forca: -1 } },
+    { t: 'Trocar os códigos e calar', x: 'Os códigos novos duram um mês.', ef: { caixa: -.12, perigo: 4 } }] },
+  { cen: 'nuclear', id: 'nuc-apagao', t: 'Um país no escuro', x: 'Às 19h, a luz acabou em todas as cidades ao mesmo tempo. Nas telas das usinas, uma frase só: “podemos fazer pior”.', op: [
+    { t: 'Religar tudo à mão', x: 'Engenheiros aposentados voltam com chaves e lanternas. A luz volta bairro por bairro.', ef: { eco: -.4, aprov: 3, perigo: -4 } },
+    { t: 'Responder com um ataque igual', x: 'Duas horas depois, outra capital fica no escuro.', ef: { perigo: 7, tensao: 6, aprov: 2, forca: 1 } },
+    { t: 'Pagar para que parem', x: 'Eles param. E mandam o próximo preço.', ef: { caixa: -.4, prest: -5, perigo: 2 }, depois: { em: [3, 6], ch: .6, x: 'Os hackers que você pagou voltaram a pedir dinheiro.', ef: { caixa: -.25, aprov: -3 } } }] },
+  { cen: 'nuclear', id: 'nuc-desertor', t: 'O homem do sobretudo', x: 'Um cientista {do:A} entrou na sua embaixada com uma mala. Diz que sabe onde estão todos os mísseis. Do lado de fora, dois carros esperam.', op: [
+    { t: 'Tirar o cientista do país', x: 'Ele atravessa a fronteira no fundo de um caminhão de flores.', ef: { relA: -18, perigo: -7, r3: 5, tensao: 3 } },
+    { t: 'Copiar a mala e mandar de volta', x: 'Ele vai embora sem olhar para trás. A mala valia muito.', ef: { perigo: -4, prest: -5, aprov: -2 } },
+    { t: 'Não abrir a porta', x: 'De manhã, os carros não estão mais lá. Nem ele.', ef: { relA: 6, prest: -3, perigo: 2 } }] },
+  { cen: 'nuclear', id: 'nuc-submarino', t: 'Silêncio no fundo do mar', x: 'Um dos seus submarinos não responde há dois dias. Ele leva mais do que marinheiros.', op: [
+    { t: 'Contar ao mundo e pedir ajuda', x: 'Navios de seis países procuram juntos. Era só o rádio quebrado.', ef: { perigo: -7, prest: 5, forca: -1 } },
+    { t: 'Procurar em segredo', x: 'O submarino é achado no nono dia. Alguém filmou a busca.', ef: { caixa: -.2, perigo: 3, aprov: -2 } },
+    { t: 'Mandar outro no lugar', x: 'Agora são dois submarinos e nenhum relatório.', ef: { perigo: 7, forca: 2 } }] },
+  { cen: 'nuclear', id: 'nuc-virus', t: 'O vírus que ninguém fez', x: 'Seus programadores criaram um vírus capaz de desligar os silos {do:A}. Ninguém sabe onde ele para depois.', op: [
+    { t: 'Soltar o vírus', nota: 'Pode funcionar ou se espalhar.', x: 'Os silos se apagam um a um. Uma semana depois, os semáforos de quatro países também.', ef: { perigo: -13, relA: -20, tensao: 4, eco: -.3 } },
+    { t: 'Guardar numa sala sem internet', x: 'Uma sala, uma chave e um guarda que gosta de palavras cruzadas.', ef: { perigo: 1, r3: 3 } },
+    { t: 'Destruir e publicar a defesa', x: 'O mundo inteiro fica um pouco mais seguro, e poucos sabem por quê.', ef: { perigo: -5, prest: 5 } }] },
+  { cen: 'nuclear', id: 'nuc-abrigos', t: 'Debaixo da terra', x: 'As escolas ensinam as crianças a descer para o porão em fila. As construtoras oferecem abrigos com piscina para quem pode pagar.', op: [
+    { t: 'Abrigos públicos para todos', x: 'As estações de metrô ganham camas, água e uma biblioteca.', ef: { caixa: -.45, aprov: 6, perigo: -4 } },
+    { t: 'Deixar cada um comprar o seu', x: 'Os anúncios mostram famílias sorrindo a vinte metros do chão.', ef: { eco: .3, aprov: -6 } },
+    { t: 'Acabar com os treinos', x: 'As crianças voltam a brincar no recreio. Os generais não gostam.', ef: { aprov: 3, perigo: 3 } }] },
+  { cen: 'nuclear', id: 'nuc-voz', t: 'A ordem falsa', x: 'O comandante de uma base recebeu uma ligação sua mandando abrir os silos. Era a sua voz. Você estava dormindo.', op: [
+    { t: 'Exigir duas pessoas em cada ordem', x: 'Agora são duas chaves, duas pessoas e uma pergunta que só vocês sabem.', ef: { perigo: -8, caixa: -.1, forca: -1 } },
+    { t: 'Caçar quem fez a gravação', x: 'O rastro termina num escritório vazio {no:A}.', ef: { caixa: -.1, perigo: -3, relA: -9 } },
+    { t: 'Esconder o que aconteceu', x: 'O comandante promete ficar calado. O comandante escreve um livro.', ef: { perigo: 4 }, depois: { em: [3, 7], ch: .75, x: 'Um livro revelou que uma voz falsa quase abriu os seus silos.', ef: { aprov: -8, prest: -4 } } }] },
+  { cen: 'nuclear', id: 'nuc-ponte', t: 'A troca na ponte', x: 'O governo {do:A} prendeu uma agente sua. Vocês têm um deles. Há uma ponte, uma névoa e uma hora marcada.', op: [
+    { t: 'Trocar um pelo outro', x: 'Os dois se cruzam no meio da ponte. Nenhum dos dois olha para o lado.', ef: { relA: 8, tensao: -4, aprov: 2 } },
+    { t: 'Trocar e colocar um rastreador', x: 'O sapato dele conta histórias durante meses.', ef: { perigo: -5, relA: 2, tensao: 1 }, depois: { em: [2, 5], ch: .5, x: 'O governo {do:A} achou o rastreador no sapato do agente trocado.', ef: { relA: -14, prest: -2 } } },
+    { t: 'Dizer que não conhece a agente', x: 'O retrato dela sai da parede. A cadeira continua no lugar.', ef: { aprov: -5, prest: -2, relA: 3 } }] }
 );

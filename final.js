@@ -46,7 +46,7 @@ const Final = (() => {
 
   // ---------- a história do governo ----------
   function passos(j) {
-    const l = j.marcos.map(m => ({ mes: m.mes, t: texto(m.x, m), p: m.p * 4 + 2, ic: /guerra|atacaram|tropas/i.test(m.x) ? 'guerra' : /aliança/.test(m.x) ? 'alianca' : /ONU/.test(m.x) ? 'assembleia' : /comercial/.test(m.x) ? 'comercio' : /sanções/.test(m.x) ? 'sancao' : 'pacto' }));
+    const l = j.marcos.map(m => ({ mes: m.mes, t: texto(m.x, m), p: m.p * 4 + 2, ic: /nuclear/i.test(m.x) ? 'ogivas' : /secreto/.test(m.x) ? 'agencia' : /guerra|atacaram|tropas/i.test(m.x) ? 'guerra' : /aliança/.test(m.x) ? 'alianca' : /ONU/.test(m.x) ? 'assembleia' : /comercial/.test(m.x) ? 'comercio' : /sanções/.test(m.x) ? 'sancao' : 'pacto' }));
     for (const [mes, id, i, A, B, p] of j.decisoes) { const c = CRISES.find(x => x.id === id), o = c && c.op[i]; if (o) l.push({ mes, t: `<b>${c.t}.</b> ${texto(o.t, { A, B })}.`, p, ic: 'acoes', c: id, q: { A, B } }); }
     const fica = new Set(l.slice().sort((a, b) => b.p - a.p).slice(0, 26)); return l.filter(x => fica.has(x)).sort((a, b) => a.mes - b.mes);
   }
@@ -54,6 +54,7 @@ const Final = (() => {
     const j = e(), l = passos(j), anos = [...new Set(l.map(x => Math.floor(x.mes / 12)))], fotos = new Set(l.filter(x => x.c).sort((a, b) => b.p - a.p).slice(0, 5)); T.fecha();
     T.noPalco(`<div class="historia-toda"><header><button type="button" class="fecha" data-g="${j.fim ? 'fim' : 'saihistoria'}" data-som="fecha" aria-label="Voltar">${Icone('fecha')}</button><h1 tabindex="-1">${T.governo()}</h1><p>${band(T.meu)} ${T.meu.nome}, ${data(0).toLowerCase()} a ${data(Math.max(0, j.fim ? j.mes : j.mes)).toLowerCase()}. ${CENARIOS[j.cen].nome}, ${Regras.NIVEIS[j.nivel].nome.toLowerCase()}.</p></header>
       ${j.hist.length > 1 ? `<div class="graficos">${['aprov', 'eco', 'caixa', 'prest', 'forca', 'tensao', ...(CENARIOS[j.cen].perigo ? ['perigo'] : [])].map(k => T.grafico(k)).join('')}</div><p class="nota centro">Passe o dedo ou o mouse nos gráficos para ver cada mês.</p>` : ''}
+      ${(j.mundiais || []).map((m, i) => `<button type="button" class="segunda" data-g="cronica:${i}">${Icone('livro')}Crônica da guerra mundial de ${2027 + Math.floor(m.desde / 12)}</button>`).join('')}
       ${l.length ? anos.map(a => `<section><h2>${2027 + a}</h2><ol class="linha-do-tempo">${l.filter(x => Math.floor(x.mes / 12) === a).map(x => `<li>${Icone(x.ic)}<div><small>${T.MESES[x.mes % 12]}</small><p>${x.t}</p>${fotos.has(x) ? `<div class="foto">${T.cena(x.c, x.q)}</div>` : ''}</div></li>`).join('')}</ol></section>`).join('') : '<p class="apoio centro">A história ainda está no começo. Governe alguns meses e volte aqui.</p>'}
       <div class="rodape"><button type="button" class="principal" data-g="imagem">${Icone('baixa')}Fazer uma imagem</button></div></div>`, 'claro');
   }

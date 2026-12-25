@@ -6,7 +6,7 @@ const Tela = (() => {
   for (const p of PAISES) PAIS[p.id] = TUDO[p.id] = p; for (const t of TERRITORIOS) TUDO[t.id] = t;
 
   // ---------- o que fica guardado ----------
-  const limpa = d => { if (!d || typeof d !== 'object') d = {}; if (d.jogo && (d.jogo.v !== Regras.VERSAO || !JOGAVEIS.includes(d.jogo.pais))) delete d.jogo; return d; };
+  const limpa = d => { if (!d || typeof d !== 'object') d = {}; if (d.jogo && (d.jogo.v !== Regras.VERSAO || !JOGAVEIS.includes(d.jogo.pais))) delete d.jogo; if (d.jogo) try { Regras.atualiza(d.jogo); } catch (x) { console.error(x); delete d.jogo; } return d; };
   let dados; try { dados = JSON.parse(localStorage.getItem(CHAVE)); } catch {} dados = limpa(dados); if (dados.eu) Rostos.meu = Rostos.limpa(dados.eu);
   let jogo = dados.jogo || null, meu = jogo ? PAIS[jogo.pais] : null, verRel = false;
   const grava = () => { dados.quando = Date.now(); try { localStorage.setItem(CHAVE, JSON.stringify(dados)); } catch {} Nuvem.guarda(dados); };
@@ -28,10 +28,10 @@ const Tela = (() => {
 
   // ---------- medidores ----------
   const MED = {
-    caixa: ['Caixa', 'O dinheiro do governo. Abaixo de zero vira dívida, com juros. Se a dívida passar de um quarto da economia, ninguém mais empresta e o governo acaba.'],
-    eco: ['Economia', 'Quanto o país cresce por ano. Move os impostos e o humor do povo.'], aprov: ['Aprovação', 'O apoio do povo, de 0 a 100. Três meses seguidos abaixo de 10 derrubam o governo. É o que mais pesa na votação.'],
+    caixa: ['Caixa', 'O dinheiro do governo. Abaixo de zero vira dívida, com juros. Se a dívida passar de um quarto da economia, ninguém mais empresta e o governo acaba. Durante uma guerra, os credores esperam.'],
+    eco: ['Economia', 'Quanto o país cresce por ano. Move os impostos e o humor do povo.'], aprov: ['Aprovação', 'O apoio do povo, de 0 a 100. Três meses seguidos abaixo de 10 derrubam o governo, menos em tempo de guerra. É o que mais pesa na votação.'],
     forca: ['Forças', 'O poder militar, de 1 a 100, comparado com o dos outros países. Pesa nas guerras, nos ultimatos e nas alianças.'],
-    prest: ['Prestígio', 'Quanto os outros países ouvem você, de 0 a 100. Ajuda em acordos, na ONU e para mediar guerras.'], tensao: ['Tensão', 'A tensão do mundo inteiro, de 0 a 100. Em 100 começa a guerra mundial, e todos perdem.']
+    prest: ['Prestígio', 'Quanto os outros países ouvem você, de 0 a 100. Ajuda em acordos, na ONU e para mediar guerras.'], tensao: ['Tensão', 'A tensão do mundo inteiro, de 0 a 100. Em 100 começa a guerra mundial. A partida continua, mas nada fica igual.']
   };
   const MEDS = Object.keys(MED), REC = ['energia', 'comida', 'industria', 'tecnologia'], RNOME = ['Energia', 'Comida', 'Indústria', 'Tecnologia'], perigo = () => jogo && CENARIOS[jogo.cen].perigo;
   const nomeDe = k => k === 'perigo' ? perigo().nome : MED[k] ? MED[k][0] : /^r\d$/.test(k) ? RNOME[+k[1]] : k === 'frente' ? 'Linha de frente' : 'Relação';
@@ -66,7 +66,7 @@ const Tela = (() => {
     if (!visto) topo.innerHTML = `<button type="button" class="eu" data-g="pais:${meu.id}"><span class="retrato"></span><span class="quem"><b>${band(meu)}<span>${curto(meu)}</span></b><small></small></span></button><div class="ferramentas"><button type="button" data-g="busca" aria-label="Procurar país">${Icone('lupa')}</button><button type="button" data-g="menu" aria-label="Menu">${Icone('menu')}</button></div>
       <div class="medidores">${MEDS.map(k => `<button type="button" data-g="medidor:${k}" data-k="${k}">${Icone(k)}<span><b></b><small>${MED[k][0]}</small></span></button>`).join('')}</div>${p ? `<button type="button" class="perigo" data-g="medidor:perigo" data-k="perigo">${Icone('perigo-' + jogo.cen)}<span>${p.nome}</span><i><u></u></i><b></b></button>` : ''}`;
     const h = humor(jogo.aprov); if (!visto || visto.humor !== h) topo.querySelector('.retrato').innerHTML = Rostos.meuSvg(h);
-    topo.querySelector('.quem small').textContent = jogo.fim ? (jogo.fim === 'mandato' ? 'Fim do mandato' : 'Fim do governo') : `${data(jogo.mes)}`; topo.querySelector('.eu').title = `Mês ${jogo.mes - jogo.inicio + 1} de ${Regras.MANDATO}`;
+    topo.querySelector('.quem small').textContent = jogo.fim ? (jogo.fim === 'mandato' ? 'Fim do mandato' : 'Fim do governo') : `${data(jogo.mes)}`; topo.querySelector('.eu').title = `Mês ${jogo.mes - jogo.inicio + 1} de ${jogo.ate - jogo.inicio}`;
     for (const b of topo.querySelectorAll('[data-k]')) {
       const k = b.dataset.k, v = jogo[k], de = visto ? visto[k] : v, el = b.querySelector('b'), d = v - de; b.classList.toggle('alerta', alerta(k)); b.setAttribute('aria-label', `${nomeDe(k)}: ${valor(k, v)}`);
       if (k === 'perigo') b.querySelector('u').style.width = v + '%';
@@ -96,14 +96,17 @@ const Tela = (() => {
   // ---------- a partida e o mapa ----------
   function mapa() {
     const j = jogo; if (!j) { Vivo.mostra({}); Mapa.pinta({ ocup: [], rel: null }); return; }
+    // durante a guerra mundial, o mapa mostra os dois blocos em vez das relações
+    const blocos = !verRel && j.mundial, leg = $('#legenda'); leg.hidden = !verRel && !blocos; leg.innerHTML = blocos ? `Guerra mundial<i class="blocos-cor"></i><span><span>${curto(PAIS[j.mundial.E])}</span><span>${j.mundial.neutro ? curto(PAIS[Mundial.chefe(j, 'nos')] || meu) : 'Seu bloco'}</span></span>` : 'Relação com você<i></i><span><span>Péssima</span><span>Ótima</span></span>';
+    if (blocos) Mapa.pinta({ ocup: j.ocup, rel: Object.fromEntries(PAISES.filter(p => p.id !== j.pais && !j.ocup.includes(p.id)).map(p => { const l = Mundial.lado(j, p.id); return [p.id, l === 'eles' ? -92 : l === 'nos' ? 92 : 0]; }).concat(j.mundial.neutro ? [] : [[j.pais, 100]])) }); else
     Mapa.pinta({ ocup: j.ocup, rel: verRel ? Object.fromEntries(PAISES.filter(p => p.id !== j.pais && !j.ocup.includes(p.id)).map(p => [p.id, Math.round(Mundo.relacao(j, p.id) / 4) * 4])) : null });
-    Vivo.mostra({ eu: j.pais, lacos: j.trat.map(t => ({ id: t.com, t: t.t })), guerras: j.guerras.map(g => ({ id: g.com, frente: g.frente })), outras: j.outras, rival: j.rival, perigo: perigo() && j.perigo > 0 ? { cen: j.cen, v: j.perigo, sem: j.raiz } : null });
+    Vivo.mostra({ eu: j.pais, lacos: j.trat.map(t => ({ id: t.com, t: t.t })), guerras: j.guerras.map(g => ({ id: g.com, frente: g.frente })), outras: [...j.outras, ...Mundial.batalhas(j)].filter(w => w.A !== j.pais || !Guerra.com(j, w.B)), rival: j.rival, perigo: perigo() && j.perigo > 0 ? { cen: j.cen, v: j.perigo, sem: j.raiz } : null });
   }
   function poe(novo, { nova } = {}) { jogo = novo; if (novo) { meu = PAIS[novo.pais]; dados.jogo = novo; } else delete dados.jogo; if (nova || !novo) visto = null; grava(); alto(); mapa(); }
   // sai da partida sem apagar o que está guardado, e volta para ela
   function larga() { jogo = null; visto = null; verRel = false; $('#legenda').hidden = true; topo.hidden = true; topo.innerHTML = ''; Mapa.governa(null); mapa(); }
   function retoma() { jogo = dados.jogo || null; if (!jogo) return; meu = PAIS[jogo.pais]; visto = null; Mapa.governa(meu.id); Mapa.pinos([]); alto(); mapa(); }
-  function relacoes(liga) { if (verRel === liga) return; verRel = liga; $('#legenda').hidden = !liga; mapa(); }
+  function relacoes(liga) { if (verRel === liga) return; verRel = liga; mapa(); }
 
   const acoes = { fecha }, em = (n, f) => { acoes[n] = f; };
   document.addEventListener('click', ev => {

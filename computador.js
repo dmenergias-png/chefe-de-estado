@@ -51,7 +51,7 @@ const Mundo = (() => {
   const podeRival = (e, p) => !tem(e, p.id, 'alianca') && !tem(e, p.id, 'pacto') && relacao(e, p.id) < 45 && !Guerra.com(e, p.id);
   function escolheRival(e) {
     const l = ativos(e).filter(p => podeRival(e, p)); if (!l.length) { e.rival = null; e.proxRival = e.mes + 8; return; }
-    const w = p => ({ n: .7, c: .4, a: 3, m: .15 })[e.temp[p.id]] * lim(p.forca / e.forca, .3, 1.6) * (1 + lim(-relacao(e, p.id), 0, 70) / 40) * (p.nuc ? .5 : 1);
+    const w = p => ({ n: .7, c: .4, a: 3, m: .15 })[e.temp[p.id]] * lim(Exercito.forca(e, p.id) / e.forca, .3, 1.6) * (1 + lim(-relacao(e, p.id), 0, 70) / 40) * (Exercito.nuclear(e, p.id) ? .5 : 1);
     let t = R().dado(e) * l.reduce((s, p) => s + w(p), 0), r = l[0]; for (const p of l) { t -= w(p); if (t <= 0) { r = p; break; } }
     e.rival = r.id; if (!'amn'.includes(e.temp[r.id]) || e.temp[r.id] === 'm') e.temp[r.id] = 'a'; mexe(e, r.id, -12 - 6 * R().nivel(e).mundo);
   }
@@ -83,9 +83,9 @@ const Mundo = (() => {
   const REC = ['energia', 'comida', 'indústria', 'tecnologia'];
   const soma = l => { const motivos = l.filter(m => Math.abs(m[1]) >= 1).map(([t, v]) => [t, Math.round(v)]), total = motivos.reduce((t, m) => t + m[1], 0); return { motivos, total, chance: lim(.5 + total / 24, 0, 1) }; };
   const rivalComum = (e, id) => ativos(e).find(c => c.id !== id && entre(e, c.id, id) < -45 && relacao(e, c.id) < -30);
-  const defesa = e => e.forca + e.trat.filter(t => t.t === 'alianca').reduce((s, t) => s + R().pais(t.com).forca * .35, 0);
+  const defesa = e => e.forca + e.trat.filter(t => t.t === 'alianca').reduce((s, t) => s + Exercito.forca(e, t.com) * .35, 0);
   function tende(e, id, t) {
-    const p = R().pais(id), r = relacao(e, id), h = e.temp[id] || 'c', l = [], gov = v => l.push(['Governo ' + TEMPERAMENTO[h].nome.toLowerCase(), v[h]]);
+    const p = R().pais(id), pf = Exercito.forca(e, id), r = relacao(e, id), h = e.temp[id] || 'c', l = [], gov = v => l.push(['Governo ' + TEMPERAMENTO[h].nome.toLowerCase(), v[h]]);
     if (t === 'visita') l.push(['Receber visita é fácil', 26], ['Relação com você', r * .45]);
     if (t === 'comercio') {
       const ja = e.trat.filter(x => x.t === 'comercio').length; l.push(['Todo acordo dá trabalho', -12], ['Relação com você', r * .35]); if (ja > 3) l.push(['Você já tem muitos acordos', -(ja - 3) * 2.2]);
@@ -94,11 +94,11 @@ const Mundo = (() => {
     }
     if (t === 'alianca') {
       l.push(['Aliança é compromisso sério', -36], ['Relação com você', r * .62]); const c = rivalComum(e, id); if (c) l.push([`Vocês têm um rival em comum: ${c.nome}`, 12]);
-      if (e.forca > p.forca * 1.2) l.push(['Suas Forças protegem', 9]); else if (e.forca < p.forca * .5) l.push(['Suas Forças são pequenas', -9]);
+      if (e.forca > pf * 1.2) l.push(['Suas Forças protegem', 9]); else if (e.forca < pf * .5) l.push(['Suas Forças são pequenas', -9]);
       gov({ n: 0, c: -7, a: -3, m: 6 }); l.push(['Seu prestígio', (e.prest - 50) * .25]); if (tem(e, id, 'pacto')) l.push(['Já existe um pacto', 6]);
     }
-    if (t === 'pacto') { l.push(['Ninguém gosta de se amarrar', -5], ['Relação com você', r * .3]); if (e.forca > p.forca * 1.3) l.push(['Medo das suas Forças', 10]); gov({ n: 4, c: 9, a: -12, m: 9 }); }
-    if (t === 'ultimato') { const f = defesa(e) / Math.max(1, p.forca + ativos(e).filter(c => entre(e, c.id, id) > 58).slice(0, 2).reduce((s, c) => s + c.forca * .35, 0)); l.push(['Ninguém cede de graça', -22], ['Suas Forças contra as deles', lim((f - 1) * 26, -40, 42)], ['Relação com você', r > 0 ? -r * .2 : r * .1]); gov({ n: 6, c: 9, a: -16, m: 3 }); if (p.nuc) l.push(['Tem armas nucleares', -30]); l.push(['Seu prestígio', (e.prest - 50) * .2]); }
+    if (t === 'pacto') { l.push(['Ninguém gosta de se amarrar', -5], ['Relação com você', r * .3]); if (e.forca > pf * 1.3) l.push(['Medo das suas Forças', 10]); gov({ n: 4, c: 9, a: -12, m: 9 }); }
+    if (t === 'ultimato') { const f = defesa(e) / Math.max(1, pf + ativos(e).filter(c => entre(e, c.id, id) > 58).slice(0, 2).reduce((s, c) => s + Exercito.forca(e, c.id) * .35, 0)); l.push(['Ninguém cede de graça', -22], ['Suas Forças contra as deles', lim((f - 1) * 26, -40, 42)], ['Relação com você', r > 0 ? -r * .2 : r * .1]); gov({ n: 6, c: 9, a: -16, m: 3 }); if (Exercito.nuclear(e, id)) l.push(['Tem armas nucleares', -30]); if (Exercito.nuclear(e)) l.push(['Você tem armas nucleares', 16]); l.push(['Seu prestígio', (e.prest - 50) * .2]); }
     if (e.palavra < 95 && t !== 'visita' && t !== 'ultimato') l.push(['Você já quebrou acordos', (e.palavra - 100) * .45]);
     if (e.sanc[id] != null && t !== 'ultimato') l.push(['Você aplica sanções', -40]); if (e.guerras.length && t === 'alianca') l.push(['Você está em guerra', -20]);
     return soma(l);
@@ -112,7 +112,7 @@ const Mundo = (() => {
     tropas: { nome: 'Tropas na fronteira', custo: .08, sobre: 'Um recado forte, que o mundo todo vê.' }, ultimato: { nome: 'Ultimato', custo: 0, sobre: 'Exigir que cedam. Se recusarem, você perde a pose.', pede: 1 }, guerra: { nome: 'Declarar guerra', custo: 0, sobre: 'A última saída.' }
   };
   function pode(e, id, t) {
-    if (e.fim) return 'A partida acabou.'; if (Guerra.com(e, id)) return 'Vocês estão em guerra.'; if (e.ocup.includes(id)) return 'O país está ocupado por você.';
+    if (e.fim) return 'A partida acabou.'; if (Guerra.com(e, id)) return 'Vocês estão em guerra.'; if (e.ocup.includes(id)) return 'O país está ocupado por você.'; if (Mundial.lado(e, id) === 'eles') return 'Está no bloco inimigo.';
     if ((t === 'comercio' || t === 'alianca' || t === 'pacto') && tem(e, id, t)) return 'Já existe.'; if (t === 'pacto' && tem(e, id, 'alianca')) return 'A aliança já garante isso.'; if (t === 'sancao' && e.sanc[id] != null) return 'Já aplicadas.';
     if ((t === 'sancao' || t === 'tropas' || t === 'ultimato' || t === 'guerra') && tem(e, id, 'alianca')) return 'É um país aliado. Rompa a aliança antes.'; if (t === 'guerra' && e.guerras.length >= 2) return 'Você já luta em duas frentes.';
     if (e.acoes < 1) return 'Acabaram as ações do mês.'; if (e.feitas.includes(t + ':' + id)) return 'Já tentou neste mês.'; return '';
@@ -181,11 +181,12 @@ const Mundo = (() => {
     }
     // guerras entre os outros: só quando o mundo já está nervoso
     for (const w of e.outras.slice()) { R().muda(e, 'tensao', 1.3, 'Guerra entre outros países'); if (e.mes >= w.ate) { e.outras = e.outras.filter(x => x !== w); mexeOutros(e, w.A, w.B, 22); noticia('A guerra entre os governos {do:A} e {do:B} terminou com um tratado.', w.A, w.B, R().aplica(e, { tensao: -7 }, 'Fim de guerra entre outros')); } }
-    if (!e.outras.length && e.tensao > 58 && R().dado(e) < (e.tensao - 55) / 220) {
+    if (!e.mundial && !e.outras.length && e.tensao > 58 && R().dado(e) < (e.tensao - 55) / 220) {
       const ps = []; for (const a of outros) for (const b of outros) if (a.id < b.id && entre(e, a.id, b.id) < -68) ps.push([a.id, b.id]);
       if (ps.length) { const [A, B] = R().sorteia(e, ps); e.outras.push({ A, B, desde: e.mes, ate: e.mes + 4 + Math.floor(R().dado(e) * 6) }); noticia('Começou uma guerra entre os governos {do:A} e {do:B}.', A, B, R().aplica(e, { tensao: 9, eco: -.2 }, 'Guerra entre outros países')); R().marco(e, 'Começou uma guerra entre os governos {do:A} e {do:B}.', { A, B }, 2); const al = aliados.find(x => x === A || x === B); if (al) e.fila.push({ id: 'p-socorro', A: al, B: al === A ? B : A }); }
     }
     // o rival: some quando vocês se acertam, e outro pode aparecer meses depois
+    if (e.mundial) return;
     if (e.rival) { const p = R().pais(e.rival); if (e.ocup.includes(e.rival) || tem(e, e.rival, 'alianca') || (tem(e, e.rival, 'pacto') && relacao(e, e.rival) > 0) || relacao(e, e.rival) > 45) { if (!e.ocup.includes(e.rival)) { e.noticias.push({ x: 'O governo {do:A} deixou de tratar o seu país como rival.', A: p.id, seu: 1, feito: R().aplica(e, { prest: 2, tensao: -3 }, 'Fim da rivalidade') }); R().marco(e, 'O governo {do:M} encerrou a rivalidade com o governo {do:A}.', { A: p.id }, 3); } e.rival = null; e.proxRival = e.mes + 7 + Math.floor(R().dado(e) * 8); } }
     else if (e.mes >= e.proxRival && !e.guerras.length) { escolheRival(e); if (e.rival) e.noticias.push({ x: 'O governo {do:A} começou a disputar espaço com o seu país.', A: e.rival, seu: 1, feito: [] }); }
     // ameaça contra você: nasce de relação ruim, temperamento e fraqueza
@@ -194,12 +195,12 @@ const Mundo = (() => {
   // de 0 a 1 ou mais: vontade de atacar você
   function risco(e, id) {
     const p = R().pais(id), r = relacao(e, id); if (r > -35 || !p.modo || tem(e, id, 'alianca')) return 0;
-    return (-r - 35) / 65 * { n: .5, c: .4, a: 1.6, m: .2 }[e.temp[id]] * lim(p.forca / defesa(e), .15, 1.8) * (.4 + e.tensao / 90) * (tem(e, id, 'pacto') ? .2 : 1) * (R().pais(e.pais).nuc ? .4 : 1) * (id === e.rival ? 1.8 : 1) * R().nivel(e).mundo;
+    return (-r - 35) / 65 * { n: .5, c: .4, a: 1.6, m: .2 }[e.temp[id]] * lim(Exercito.forca(e, id) / defesa(e), .15, 1.8) * (.4 + e.tensao / 90) * (tem(e, id, 'pacto') ? .2 : 1) * (Exercito.nuclear(e) ? .4 : 1) * (id === e.rival ? 1.8 : 1) * R().nivel(e).mundo;
   }
 
   // ---------- propostas que chegam a você ----------
   function proposta(e) {
-    e.semProposta++; if (R().dado(e) > .3 + e.semProposta * .2) return null; const l = ativos(e).filter(p => !Guerra.com(e, p.id)), tenta = [];
+    e.semProposta++; if (R().dado(e) > .3 + e.semProposta * .2) return null; const l = ativos(e).filter(p => !Guerra.com(e, p.id) && Mundial.lado(e, p.id) !== 'eles'), tenta = [];
     for (const p of l) {
       const r = relacao(e, p.id), h = e.temp[p.id], id = p.id, poe = (t, w, B) => tenta.push({ q: { id: t, A: id, ...(B && { B }) }, w });
       if (!tem(e, id, 'comercio') && r > -5 && e.sanc[id] == null && tende(e, id, 'comercio').total > 4) poe('p-comercio', h === 'n' ? 3 : 1.4);
@@ -220,7 +221,7 @@ const PROPOSTAS = {
     { t: 'Assinar', nota: 'Comércio com eles todo mês.', x: 'Acordo assinado. Os primeiros navios já estão carregando.', ef: { aprov: 1 }, faz: (e, q) => { const a = Mundo.relacao(e, q.A); Mundo.firma(e, q.A, 'comercio'); return { feito: [['rel:' + q.A, Mundo.relacao(e, q.A) - a]] }; } },
     { t: 'Pedir condições melhores', nota: 'Eles podem aceitar ou ir embora.', x: '', ef: {}, faz: (e, q) => { if (Regras.dado(e) < .35 + e.prest / 250) { Mundo.firma(e, q.A, 'comercio'); return { x: 'Eles resmungam e aceitam. O acordo sai com um bônus para você.', feito: Regras.aplica(e, { caixa: .12, prest: 1 }, 'Proposta de comércio', q) }; } return { x: 'Eles se levantam da mesa e vão embora sem acordo.', feito: Regras.aplica(e, { relA: -7 }, 'Proposta de comércio', q) }; } },
     { t: 'Recusar', x: 'A delegação volta para casa de mãos vazias.', ef: { relA: -5 } }] },
-  'p-alianca': { t: 'Convite para uma aliança', x: (e, q) => { const p = Regras.pais(q.A), r = Mundo.ativos(e).filter(c => c.id !== q.A && Mundo.entre(e, c.id, q.A) < -45).slice(0, 3).map(c => c.nome); return `O governo {do:A} propõe uma aliança de defesa. As Forças deles valem ${Math.round(p.forca)} de 100.${r.length ? ` Países que podem não gostar: ${r.join(', ')}.` : ''}`; }, op: [
+  'p-alianca': { t: 'Convite para uma aliança', x: (e, q) => { const p = Regras.pais(q.A), r = Mundo.ativos(e).filter(c => c.id !== q.A && Mundo.entre(e, c.id, q.A) < -45).slice(0, 3).map(c => c.nome); return `O governo {do:A} propõe uma aliança de defesa. As Forças deles valem ${Math.round(Exercito.forca(e, q.A))} de 100.${r.length ? ` Países que podem não gostar: ${r.join(', ')}.` : ''}`; }, op: [
     { t: 'Assinar a aliança', nota: 'Um defende o outro em caso de ataque.', x: 'A partir de hoje, um ataque a um é um ataque aos dois.', ef: { prest: 2, tensao: 1 }, faz: (e, q) => { const a = Mundo.relacao(e, q.A); Mundo.firma(e, q.A, 'alianca'); return { feito: [['rel:' + q.A, Mundo.relacao(e, q.A) - a]] }; } },
     { t: 'Oferecer só um pacto', nota: 'Só a promessa de não atacar.', x: 'Não é o que eles queriam, mas é um começo.', ef: { relA: 2, tensao: -1 }, faz: (e, q) => { Mundo.firma(e, q.A, 'pacto'); } },
     { t: 'Recusar', x: 'O convite volta para a gaveta.', ef: { relA: -9 } }] },
@@ -243,7 +244,7 @@ const PROPOSTAS = {
     { t: 'Pedir desculpas', x: 'A nota é curta e resolve. Em casa, há quem ache fraqueza.', ef: { relA: 12, aprov: -4, tensao: -2 } },
     { t: 'Chamar para uma conversa', x: 'Três horas de reunião e um aperto de mão morno.', ef: { relA: 5, prest: 1 } },
     { t: 'Responder à altura', x: 'A resposta vira camiseta. E manchete.', ef: { relA: -11, aprov: 4, tensao: 3 } }] },
-  'p-ultimato': { t: 'Ultimato', x: (e, q) => { const p = Regras.pais(q.A), r = p.forca / Mundo.defesa(e); return `O governo {do:A} exige que o seu país ceda numa disputa antiga, e deu dez dias. ${r > 1.15 ? 'As Forças deles são maiores que as suas.' : r > .8 ? 'As Forças dos dois lados são parecidas.' : 'Com seus aliados, você é mais forte.'}`; }, op: [
+  'p-ultimato': { t: 'Ultimato', x: (e, q) => { const r = Exercito.forca(e, q.A) / Mundo.defesa(e); return `O governo {do:A} exige que o seu país ceda numa disputa antiga, e deu dez dias. ${r > 1.15 ? 'As Forças deles são maiores que as suas.' : r > .8 ? 'As Forças dos dois lados são parecidas.' : 'Com seus aliados, você é mais forte.'}`; }, op: [
     { t: 'Ceder', x: 'A crise passa. O orgulho dói.', ef: { caixa: -.2, aprov: -8, prest: -6, relA: 16, tensao: -3 } },
     { t: 'Ganhar tempo negociando', nota: 'Pode virar acordo ou virar guerra.', x: '', ef: {}, faz: (e, q) => { if (Regras.dado(e) < .3 + e.prest / 180 + { n: .15, c: .1, a: -.12, m: .25 }[e.temp[q.A]]) return { x: 'Depois de muitas noites sem dormir, sai um acordo discreto.', feito: Regras.aplica(e, { relA: 9, tensao: 1, prest: 2 }, 'Ultimato', q) }; e.pend.push({ mes: e.mes + 1, guerra: q.A }); return { x: 'As conversas fracassam. Os satélites mostram tropas em movimento.', feito: Regras.aplica(e, { tensao: 5, relA: -10 }, 'Ultimato', q) }; } },
     { t: 'Recusar', nota: 'Pode ser um blefe. Ou não.', x: '', ef: { aprov: 5, relA: -12, tensao: 6 }, faz: (e, q) => { if (Regras.dado(e) < Regras.lim(Mundo.risco(e, q.A) * .75, .08, .7)) { e.pend.push({ mes: e.mes + 1, guerra: q.A }); return { x: 'Você diz não. Os satélites mostram tropas em movimento.' }; } return { x: 'Você diz não. O prazo passa, e nada acontece. Era um blefe.' }; } }] },

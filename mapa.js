@@ -62,7 +62,7 @@ const Mapa = (() => {
   const corRel = r => { const t = Math.min(1, Math.abs(r) / 80); return r < 0 ? [mistura('#f4efe0', '#d9566f', t), mistura('#c9bfa5', '#8f1236', t)] : [mistura('#f4efe0', '#4f9ec4', t), mistura('#c9bfa5', '#155a80', t)]; };
   const cores = f => {
     const id = f.d.dono || f.id; if (f.d.miudo || (!f.d.dono && f.d.cor == null)) return MIUDO;
-    if (id === seu) return SEU; if (ocupados.includes(id)) return OCUPADO;
+    if (id === seu) return relacoes && relacoes[id] ? ['#1470a6', '#0b3a59'] : SEU; if (ocupados.includes(id)) return OCUPADO;
     return relacoes ? relacoes[id] == null ? FORA : corRel(relacoes[id]) : TERRA[porId[id].d.cor];
   };
   const riscos = (() => { const c = document.createElement('canvas'); c.width = c.height = 10; const g = c.getContext('2d'); g.strokeStyle = 'rgba(120,100,80,.55)'; g.lineWidth = 1.4; g.beginPath(); for (const d of [-10, 0, 10]) { g.moveTo(d, 10); g.lineTo(d + 10, 0); } g.stroke(); return c; })();

@@ -24,9 +24,17 @@ const Regras = (() => {
     comida: { nome: 'Investir em comida', grupo: 'Recursos', custo: .2, rec: 1 },
     industria: { nome: 'Investir em indústria', grupo: 'Recursos', custo: .2, rec: 2 },
     tecnologia: { nome: 'Investir em tecnologia', grupo: 'Recursos', custo: .2, rec: 3 },
-    cupula: { nome: 'Receber uma cúpula', grupo: 'Mundo e forças', custo: .15, ef: { prest: 5, tensao: -3 }, sobre: 'Líderes de fora na sua capital.' },
-    exercicio: { nome: 'Exercício militar', grupo: 'Mundo e forças', custo: .08, ef: { forca: 2, prest: 1, tensao: 3 }, sobre: 'Mostra força e deixa o mundo nervoso.' },
-    equipamento: { nome: 'Comprar equipamento', grupo: 'Mundo e forças', custo: .3, ef: { forca: 3, tensao: 1 }, sobre: 'Aumenta as Forças por muito tempo.' }
+    cupula: { nome: 'Receber uma cúpula', grupo: 'Mundo', custo: .15, ef: { prest: 5, tensao: -3 }, sobre: 'Líderes de fora na sua capital.' },
+    // exército (exercito.js): arm diz o que compra; base, quanto das Forças fica para sempre
+    soldados: { nome: 'Recrutar soldados', grupo: 'Exército e armas', custo: .12, ef: { forca: 1.6, aprov: -1 }, arm: 'soldados', base: 1.2, sobre: 'Barato. Ajuda a segurar a linha de frente.' },
+    tanques: { nome: 'Comprar tanques', grupo: 'Exército e armas', custo: .2, ef: { forca: 2.2, tensao: 1 }, arm: 'tanques', base: 1.8, sobre: 'Ajudam a avançar nas guerras.' },
+    avioes: { nome: 'Comprar aviões', grupo: 'Exército e armas', custo: .3, ef: { forca: 3, tensao: 1 }, arm: 'avioes', base: 2.5, sobre: 'Ajudam em qualquer guerra, atacando ou defendendo.' },
+    navios: { nome: 'Construir navios', grupo: 'Exército e armas', custo: .25, ef: { forca: 2.4, tensao: 1 }, arm: 'navios', base: 2, sobre: 'Facilitam as guerras longe de casa.' },
+    exercicio: { nome: 'Exercício militar', grupo: 'Exército e armas', custo: .08, ef: { forca: 2, prest: 1, tensao: 3 }, sobre: 'Mostra força e deixa o mundo nervoso.' },
+    agencia: { nome: 'Agência secreta', grupo: 'Exército e armas', custo: .18, ef: {} },
+    digital: { nome: 'Defesa digital', grupo: 'Exército e armas', custo: .2, ef: { prest: 1 } },
+    antimissil: { nome: 'Escudo antimísseis', grupo: 'Exército e armas', custo: .4, ef: { forca: 1, tensao: 1 } },
+    nuclear: { nome: 'Programa nuclear', grupo: 'Exército e armas', custo: .5, ef: { tensao: 4, prest: -3 } }
   };
   // Dificuldade. caixa e aprov: como o governo começa; povo: paciência (soma no alvo da aprovação); renda: sobra ou falta por ano, em % da economia;
   // crise e sorte: peso do lado ruim e do lado bom das crises; perigo: ritmo do perigo do cenário; mundo: ousadia dos outros; tensao: tensão de costume;
@@ -84,7 +92,7 @@ const Regras = (() => {
       fad: {}, feitas: [], usadas: {}, pend: [], fila: [], crise: null, noticias: [], porque: {}, ultimo: {}, fim: null,
       hist: [], marcos: [], decisoes: [], campanha: 0, invadido: 0
     };
-    Mundo.comeca(e); comecos(e); e.hist.push(foto(e)); e.crise = tiraCrise(e, true); return e;
+    Exercito.comeca(e); Secreto.comeca(e); Mundo.comeca(e); comecos(e); e.hist.push(foto(e)); e.crise = tiraCrise(e, true); return e;
   }
   const comecos = e => { e.pib0 = e.pib; e.inicio = e.mes; e.comeco = { caixa: e.caixa, eco: e.eco, aprov: e.aprov, forca: e.forca, prest: e.prest, tensao: e.tensao, perigo: e.perigo }; e.onu0 = e.onu.sim; };
 
@@ -99,7 +107,7 @@ const Regras = (() => {
     return { id: q.id, q, proposta: !!PROPOSTAS[q.id], t: c.t, x: typeof c.x === 'function' ? c.x(e, q) : c.x, op: PROPOSTAS[q.id] ? op : op.map(o => ({ ...o, ef: pesa(o.ef), ...(o.depois && { depois: { ...o.depois, ef: pesa(o.depois.ef) } }) })) };
   }
   function papeis(e) {
-    const eu = pais(e.pais), perto = Mundo.ativos(e).filter(p => !Guerra.com(e, p.id)).sort((a, b) => Mundo.dist(eu, a) - Mundo.dist(eu, b)).slice(0, 7);
+    const eu = pais(e.pais), perto = Mundo.ativos(e).filter(p => !Guerra.com(e, p.id) && Mundial.lado(e, p.id) !== 'eles').sort((a, b) => Mundo.dist(eu, a) - Mundo.dist(eu, b)).slice(0, 7);
     const a = sorteia(e, perto), b = sorteia(e, perto.filter(p => p !== a)); return { A: a.id, B: b.id };
   }
   function tiraCrise(e, ja) {
@@ -116,6 +124,7 @@ const Regras = (() => {
     if (o.depois && dado(e) < (o.depois.ch ?? 1)) { const [a, b] = o.depois.em; e.pend.push({ mes: e.mes + a + Math.floor(dado(e) * (b - a + 1)), por: c.t, x: o.depois.x, ef: o.depois.ef, A: q.A, B: q.B, c: c.id }); }
     const extra = o.faz ? o.faz(e, q) || {} : {};
     if (!c.proposta) e.decisoes.push([e.mes, c.id, i, q.A, q.B, Math.round(feito.reduce((t, f) => t + (f[0] in FAIXA && f[0] !== 'caixa' ? Math.abs(f[1]) : 0), 0))]);
+    if (/^m-/.test(c.id)) Mundial.anota(e, c, o, extra.x || o.x);
     e.crise = e.fila.shift() || null; confere(e);
     return { e, feito: [...feito, ...(extra.feito || [])], titulo: o.t, texto: extra.x || o.x, quem: q };
   }
@@ -125,19 +134,19 @@ const Regras = (() => {
   const cansa = (e, a) => { e.fad[a] = (e.fad[a] || 0) + 1; };
   function acoes(e) {
     const s = cenario(e), suas = Object.fromEntries(Object.entries(s.acoes || {}).map(([k, a]) => [k, { ...a, grupo: s.nome }]));
-    return Object.entries({ ...suas, ...ACOES }).map(([id, a]) => {
-      const q = peso(e, id), ef = a.rec != null ? { ['r' + a.rec]: 7 } : { ...a.ef };
+    return Object.entries({ ...suas, ...ACOES }).map(([id, a0]) => {
+      const a = { ...a0, ...Exercito.acao(e, id, a0) }, q = peso(e, id), ef = a.rec != null ? { ['r' + a.rec]: 7 } : { ...a.ef };
       if (id === 'discurso' && e.eco < e.base.eco - .3) ef.aprov = 1;
-      return { id, ...a, ef: Object.fromEntries(Object.entries(ef).map(([k, v]) => [k, (k === 'tensao' || k === 'perigo' ? v < 0 : v > 0) ? v * q : v])), forte: q, feita: e.feitas.includes(id), pode: !e.fim && e.acoes > 0 && !e.feitas.includes(id) };
+      return { id, ...a, ef: Object.fromEntries(Object.entries(ef).map(([k, v]) => [k, (k === 'tensao' || k === 'perigo' ? v < 0 : v > 0) ? v * q : v])), forte: q, feita: e.feitas.includes(id), pode: !e.fim && e.acoes > 0 && !e.feitas.includes(id) && !a.cheio };
     });
   }
   function agir(e0, id) {
     const a = acoes(e0).find(x => x.id === id); if (!a || !a.pode) return { e: e0, feito: [] };
     const e = copia(e0), feito = aplica(e, { ...(a.custo && { caixa: -a.custo }), ...a.ef }, a.nome);
     if (id === 'reforma') e.reforma = Math.min(1.2, e.reforma + .2 * a.forte);
-    if (id === 'equipamento') e.base.forca = Math.min(100, e.base.forca + 2.5 * a.forte);
+    feito.push(...(Exercito.compra(e, id, a) || []).filter(f => f[1]));
     if (id === 'obra') e.pend.push({ mes: e.mes + 4 + Math.floor(dado(e) * 4), por: 'Obra inaugurada', x: 'A obra grande ficou pronta e foi inaugurada.', ef: { eco: .4 * a.forte, aprov: 3 * a.forte }, c: 'obra' });
-    e.acoes--; e.feitas.push(id); cansa(e, id); confere(e); return { e, feito };
+    e.acoes--; e.feitas.push(id); cansa(e, id); confere(e); return { e, feito, ganhou: a.ganha };
   }
   function orcamento(e0, area, nivel) { const e = copia(e0); if (ORCAMENTO[area] && nivel >= 0 && nivel <= 2) e.orc[area] = nivel; return e; }
 
@@ -159,7 +168,7 @@ const Regras = (() => {
 
   // ---------- votação no fim do mandato ----------
   function partesVoto(e) {
-    return [['Aprovação do povo', (e.aprov - 50) * .62], ['Economia', lim((cresceu(e) - normal(e)) * .8, -7, 7)], ['Objetivo cumprido', OBJETIVOS[e.obj].ve(e).feito ? 5 : 0], ['Campanha', e.campanha], ['Desgaste de outro mandato', (1 - e.mandato) * 3], ['Guerra em andamento', e.guerras.length ? -4 : 0], ['Força da oposição', -nivel(e).oposicao]].filter(p => p[1]);
+    return [['Aprovação do povo', (e.aprov - 50) * .62], ['Economia', lim((cresceu(e) - normal(e)) * .8, -7, 7)], ['Objetivo cumprido', OBJETIVOS[e.obj].ve(e).feito ? 5 : 0], ['Campanha', e.campanha], ['Desgaste de outro mandato', (1 - e.mandato) * 3], ['Guerra em andamento', emGuerra(e) ? -4 : 0], ...(e.mundiais || []).filter(m => m.ate >= e.inicio && !m.neutro).slice(-1).map(m => ({ vitoria: ['Vitória na guerra mundial', 6], derrota: ['Derrota na guerra mundial', -5], armisticio: ['Paz depois da guerra mundial', 2] })[m.como] || ['', 0]), ['Força da oposição', -nivel(e).oposicao]].filter(p => p[1]);
   }
   function votacao(e) {
     const partes = partesVoto(e), acaso = (dado(e) - .5) * 4, pct = lim(50 + partes.reduce((t, p) => t + p[1], 0) + acaso, 8, 92);
@@ -168,27 +177,43 @@ const Regras = (() => {
   // quem vence pode seguir para outro mandato, com o mundo do jeito que ficou
   function segue(e0, obj) {
     if (!e0.voto || !e0.voto.ganhou) return e0;
-    const e = copia(e0); Object.assign(e, { fim: null, voto: null, mandato: e.mandato + 1, ate: e.ate + MANDATO, obj, acoes: 3, feitas: [], campanha: 0, invadido: 0 });
+    const e = copia(e0); Object.assign(e, { fim: null, voto: null, mandato: e.mandato + 1, ate: e.ate + MANDATO, obj, acoes: 3, feitas: [], campanha: 0, invadido: 0, adiou: 0 });
     muda(e, 'aprov', 6, 'Vitória na votação'); comecos(e); e.crise = tiraCrise(e, true); return e;
+  }
+
+  // Uma guerra não encerra a partida: enquanto ela dura, e nos 6 meses seguintes, o governo não cai por dívida nem por falta de apoio, e a votação espera.
+  const emGuerra = e => e.guerras.length > 0 || !!e.mundial, protegido = e => emGuerra(e) || e.mes < e.folego;
+  // no cenário de guerra nuclear, o relógio que chega a 100 não acaba com o jogo: ele dispara a guerra mundial
+  function meiaNoite(e) {
+    muda(e, 'perigo', -50, 'O relógio bateu'); const q = { A: e.rival || e.pais }, feito = [['aprov', muda(e, 'aprov', -8, 'A meia-noite')], ['eco', muda(e, 'eco', -2, 'A meia-noite')]]; if (e.dano) for (const p of Mundo.ativos(e)) if (Exercito.nuclear(e, p.id)) Exercito.fere(e, p.id, .85);
+    e.noticias.push({ x: 'O relógio bateu meia-noite. Mísseis nucleares caíram sobre bases militares em vários países, antes que alguém conseguisse parar as máquinas.', seu: 1, c: 'nuc-meianoite', feito }); marco(e, 'O relógio do fim bateu meia-noite, e mísseis nucleares caíram em vários países.', q, 7);
+    if (!e.mundial) { e.estopim = 'bomba'; e.tensao = 100; } else Mundial.conta(e, 'Meia-noite', 'Mísseis caíram sobre bases militares dos dois lados. As cidades apagaram as luzes, e o mundo esperou o amanhecer para se contar.', {}, 'nuc-meianoite');
+  }
+  // partidas guardadas antes do exército e da guerra mundial ganham o que falta; as que tinham acabado por causa de uma guerra continuam
+  function atualiza(e) {
+    if (!e.arm) Exercito.comeca(e); if (e.sec == null) Secreto.comeca(e); if (e.fim !== 'guerra' && e.fim !== 'capital') return e;
+    e.fim = null; e.visto = 0; e.crise = null; e.noticias = e.noticias || []; confere(e); return e;
   }
 
   function confere(e) {
     if (e.fim) return;
-    if (e.tensao >= 100) e.fim = 'guerra'; else if (e.perigo >= 100) e.fim = 'perigo'; else if (e.guerras.some(g => g.frente <= -100)) e.fim = 'capital';
-    if (e.fim) e.crise = null;
+    if (e.perigo >= 100) { if (cenario(e).perigo.guerra) meiaNoite(e); else { e.fim = 'perigo'; e.crise = null; return; } }
+    for (const g of e.guerras.filter(g => g.frente <= -100)) Guerra.acaba(e, g, 'derrota');
+    if (e.tensao >= 100 && !e.mundial) Mundial.comeca(e);
+    if (!e.crise && !e.virando && e.fila.length) e.crise = e.fila.shift();
   }
 
   // ---------- passar o mês ----------
   function avanca(e0) {
     if (e0.crise || e0.fim) return e0;
-    const e = copia(e0), orc = k => Object.entries(ORCAMENTO).map(([a, o]) => [o.nome, (o[k] || [0, 0, 0])[e.orc[a]]]), c = contas(e), s = cenario(e), r = s.perigo, risco = [[], []];
+    const e = copia(e0); e.virando = 1; const orc = k => Object.entries(ORCAMENTO).map(([a, o]) => [o.nome, (o[k] || [0, 0, 0])[e.orc[a]]]), c = contas(e), s = cenario(e), r = s.perigo, risco = [[], []];
     muda(e, 'caixa', c.impostos, 'Impostos'); muda(e, 'caixa', c.gastos, 'Gastos do governo'); muda(e, 'caixa', c.juros, 'Juros da dívida'); muda(e, 'caixa', c.guerra, 'Guerra e ocupação');
     if (r) {
       muda(e, 'perigo', r.passo * nivel(e).perigo * (.6 + dado(e) * .8) * (.8 + .4 * lim((e.mes - e.inicio) / MANDATO, 0, 1)), 'Avanço de todo mês'); muda(e, 'perigo', -r.freio * (e.orc[r.area] - 1), ORCAMENTO[r.area].nome);
       risco[0].push([r.nome, r.eco * e.perigo / 100]); risco[1].push([r.nome, r.aprov * e.perigo / 100]);
     }
     const ganho = e.res.reduce((t, x, i) => t + x - e.res0[i], 0) / 100 * .8, aperto = e.caixa < -8 ? (e.caixa + 8) * .06 : 0, no = e.mes - e.inicio, dip = Mundo.efeitos(e);
-    caminha(e, 'eco', .12, e.base.eco, [...orc('eco'), ['Reformas', e.reforma], ['Recursos do país', lim(ganho, -2, 1.5)], ['Peso da dívida', aperto], ['Acordos comerciais', dip.comercio], ['Sanções', dip.sancoes], ['Guerra', e.guerras.length * -1.2], ...risco[0]]);
+    caminha(e, 'eco', .12, e.base.eco, [...orc('eco'), ['Reformas', e.reforma], ['Recursos do país', lim(ganho, -2, 1.5)], ['Peso da dívida', aperto], ['Acordos comerciais', dip.comercio], ['Sanções', dip.sancoes], ['Guerra', e.guerras.length * -1.2], ['Guerra mundial', e.mundial ? (e.mundial.neutro ? -.7 : -1.5) : 0], ...risco[0]]);
     caminha(e, 'aprov', .1, 46 + nivel(e).povo - no * .12 - (e.mandato - 1) * 4, [...orc('aprov'), ['Economia', lim((e.eco - e.base.eco) * 6, -30, 12)], ['Medo da dívida', aperto * 6], ...risco[1]]);
     caminha(e, 'forca', .05, e.base.forca, [['Defesa', e.base.forca * [-.22, 0, .22][e.orc.defesa]]]);
     caminha(e, 'prest', .04, e.base.prest, [['Aprovação em casa', (e.aprov - 50) * .15], ['Alianças', dip.aliancas], ['Palavra quebrada', (e.palavra - 100) * .3]]);
@@ -197,17 +222,20 @@ const Regras = (() => {
     for (const a in e.fad) { e.fad[a] *= .8; if (e.fad[a] < .05) delete e.fad[a]; }
     e.mes++; e.acoes = 3; e.feitas = []; e.noticias = [];
 
-    Guerra.mes(e);
+    Exercito.mes(e); Guerra.mes(e); Mundial.mes(e);
     for (const q of e.pend.filter(q => q.mes <= e.mes)) { if (q.guerra) { Guerra.ataque(e, q.guerra); continue; } e.noticias.push({ x: q.x, A: q.A, B: q.B, seu: 1, c: q.c, feito: aplica(e, q.ef, q.por, q) }); }
     e.pend = e.pend.filter(q => q.mes > e.mes);
     if (s.noticias) { const l = Mundo.ativos(e), [x, ef] = sorteia(e, s.noticias), a = sorteia(e, l), b = sorteia(e, l.filter(p => p !== a)); e.noticias.push({ x, A: a.id, B: b.id, feito: aplica(e, ef, 'Notícias do mundo') }); }
-    Mundo.mes(e);
-    e.baixa = e.aprov < 10 ? e.baixa + 1 : 0; e.ultimo = e.porque; e.porque = {}; e.hist.push(foto(e));
-    confere(e);
+    Mundo.mes(e); Secreto.mes(e);
+    if (protegido(e) && e.caixa < LIMITE_DIVIDA + 1) muda(e, 'caixa', LIMITE_DIVIDA + 1 - e.caixa, 'Os credores esperam a paz');
+    e.baixa = e.aprov < 10 && !protegido(e) ? e.baixa + 1 : 0; e.ultimo = e.porque; e.porque = {}; e.hist.push(foto(e));
+    if (cenario(e).guerra && !e.mundial && !(e.mundiais || []).length && e.mes === e.inicio + 1 && e.mandato === 1) Mundial.comeca(e);
+    confere(e); delete e.virando;
+    if (!e.fim && e.mes >= e.ate && emGuerra(e) && e.ate < e.inicio + 72) { e.ate += 3; e.adiou = 1; e.noticias.push({ x: 'A votação foi adiada por três meses por causa da guerra.', seu: 1, c: 'parlamento', feito: [] }); }
     if (!e.fim) { if (e.caixa <= LIMITE_DIVIDA) e.fim = 'divida'; else if (e.baixa >= 3) e.fim = 'povo'; else if (e.mes >= e.ate) { e.fim = 'mandato'; e.voto = votacao(e); } }
     if (e.fim) { e.crise = null; e.fila = []; return e; }
-    if (e.mes === e.ate - 2) e.fila.push({ id: 'p-campanha' });
+    if (e.mes === e.ate - 2 && !e.adiou) e.fila.push({ id: 'p-campanha' });
     e.crise = e.fila.shift() || tiraCrise(e) || Mundo.proposta(e); return e;
   }
-  return { MANDATO, VERSAO, LIMITE_DIVIDA, FAIXA, ORCAMENTO, ACOES, OBJETIVOS, NIVEIS, nivel, lim, copia, pais, dado, sorteia, muda, aplica, marco, cansa, peso, sistema, confere, cresceu, normal, nova, roteiro, acoes, agir, orcamento, decide, contas, avanca, segue, partesVoto };
+  return { GRUPO_ARMAS: 'Exército e armas', emGuerra, protegido, atualiza, cenario, MANDATO, VERSAO, LIMITE_DIVIDA, FAIXA, ORCAMENTO, ACOES, OBJETIVOS, NIVEIS, nivel, lim, copia, pais, dado, sorteia, muda, aplica, marco, cansa, peso, sistema, confere, cresceu, normal, nova, roteiro, acoes, agir, orcamento, decide, contas, avanca, segue, partesVoto };
 })();

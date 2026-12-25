@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Chefe de Estado</title>
-<meta name="description" content="Jogo de geopolítica em português. A pessoa escolhe um país de verdade, um cenário (mundo de hoje, inteligência artificial, pandemia, zumbis, alienígenas ou desastres), a dificuldade e a aparência do seu governante, e governa por 48 meses: crises ilustradas, orçamento, ações, diplomacia, ONU, guerras, jornal do mês e votação no fim, tudo num mapa-múndi com bandeiras. Parecido com um simulador de presidente.">
+<meta name="claude:search" content="Jogo de geopolítica em português. A pessoa escolhe um país de verdade, um cenário (mundo de hoje, inteligência artificial, pandemia, zumbis, alienígenas, desastres, guerra nuclear ou guerra mundial), a dificuldade e a aparência do seu governante, e governa por 48 meses: crises ilustradas, orçamento, ações, diplomacia, ONU, guerras, jornal do mês e votação no fim, tudo num mapa-múndi com bandeiras. Parecido com um simulador de presidente.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#16263a">
 <link rel="stylesheet" href="letras.css">
@@ -29,6 +29,7 @@
     <p>As fronteiras em disputa seguem o ponto de vista do Brasil. Países muito pequenos ainda não entraram.</p>
     <p><b>Mapa e capitais:</b> <a href="https://www.naturalearthdata.com" target="_blank" rel="noopener">Natural Earth</a>, domínio público.</p>
     <p><b>Números:</b> <a href="https://data.worldbank.org" target="_blank" rel="noopener">Banco Mundial</a>, Indicadores do Desenvolvimento Mundial, licença <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, sempre o ano mais novo que existe para cada país. Os militares incluem forças de apoio.</p>
+    <p><b>Armas nucleares:</b> números aproximados de 2026, da <a href="https://fas.org/initiative/status-world-nuclear-forces/" target="_blank" rel="noopener">Federação de Cientistas Americanos</a> e do <a href="https://www.sipri.org/yearbook/2026/08" target="_blank" rel="noopener">SIPRI</a>. Tanques, aviões e navios de cada país são estimativas feitas para o jogo, não números oficiais.</p>
     <p>As notas de forças e o que sobra ou falta são contas do jogo feitas com esses números. Onde o dado falta ou vem errado, o jogo usa estimativas: Taiwan, Coreia do Norte, Líbia, Palestina, Sudão do Sul, Venezuela, Cuba, Guiné Equatorial, Somália, Chade e Eritreia.</p>
     <p><b>Bandeiras:</b> <a href="https://github.com/lipis/flag-icons" target="_blank" rel="noopener">flag-icons</a>, © 2013 Panayiotis Lipiridis, licença MIT.</p>
     <p><b>Relevo:</b> calculado a partir da imagem de altitude do <a href="https://github.com/vasturiano/three-globe" target="_blank" rel="noopener">three-globe</a>, de Vasco Asturiano, licença MIT.</p>
@@ -44,9 +45,13 @@
 <script src="regras.js"></script>
 <script src="computador.js"></script>
 <script src="guerra.js"></script>
+<script src="exercito.js"></script>
+<script src="mundial.js"></script>
+<script src="secreto.js"></script>
 <script src="rostos.js"></script>
 <script src="cenas.js"></script>
 <script src="cenas-lista.js"></script>
+<script src="cenas-guerra.js"></script>
 <script src="icones.js"></script>
 <script src="sons.js"></script>
 <script src="globo.js"></script>
@@ -55,6 +60,8 @@
 <script src="tela.js"></script>
 <script src="governo.js"></script>
 <script src="exterior.js"></script>
+<script src="batalha.js"></script>
+<script src="campanhas.js"></script>
 <script src="final.js"></script>
 <script src="inicio.js"></script>
 </body>
