@@ -188,7 +188,7 @@ const CRISES = [
     { t: 'Aceitar os médicos de fora', x: 'Na primeira semana, há fila só para conhecer o doutor.', ef: { caixa: -.2, aprov: 3, relA: 9, prest: -1 } },
     { t: 'Pagar mais aos médicos daqui', x: 'Alguns aceitam trocar a praia pela poeira.', ef: { caixa: -.4, aprov: 5 } },
     { t: 'Atender por vídeo', x: 'Funciona onde a internet chega.', ef: { caixa: -.1, r3: 3, aprov: -3 } }] },
-  { id: 'represa', comum: 1, se: e => Regras.pais(e.pais).viz.length > 0, quem: e => ({ A: Regras.sorteia(e, Regras.pais(e.pais).viz) }), t: 'A represa rio acima', x: 'O governo {do:A} começou uma represa num rio que corre para o seu país. A água vai diminuir.', op: [
+  { id: 'represa', comum: 1, se: e => Regras.pais(e.pais).viz.some(v => !e.ocup.includes(v)), quem: e => ({ A: Regras.sorteia(e, Regras.pais(e.pais).viz.filter(v => !e.ocup.includes(v))) }), t: 'A represa rio acima', x: 'O governo {do:A} começou uma represa num rio que corre para o seu país. A água vai diminuir.', op: [
     { t: 'Propor dividir a energia', x: 'A represa ganha dois donos.', ef: { caixa: -.25, r0: 5, relA: 9 } },
     { t: 'Levar ao tribunal internacional', x: 'As obras param enquanto os juízes leem.', ef: { relA: -8, prest: 2 }, depois: { em: [5, 9], ch: .6, x: 'O tribunal mandou o governo {do:A} garantir a sua parte da água.', ef: { aprov: 4, prest: 2, r1: 3 } } },
     { t: 'Deixar construir', x: 'O rio fica mais fino a cada mês.', ef: { relA: 5, r1: -7, aprov: -3 } }] },
@@ -210,10 +210,10 @@ const CRISES = [
     { t: 'Demitir os três', x: 'De manhã, três gabinetes estão vazios. O governo anda devagar por semanas.', ef: { aprov: 3, eco: -.5 } },
     { t: 'Oferecer cargos à oposição', x: 'A oposição ganha dois ministérios e baixa o tom.', ef: { caixa: -.3, aprov: 5, prest: -2 } },
     { t: 'Aparecer no jantar seguinte', x: 'Você entra na hora da sobremesa. Ninguém termina o prato.', ef: { prest: 2, aprov: 1 }, depois: { em: [2, 5], ch: .5, x: 'Os ministros do jantar suspeito deixaram o governo falando mal de você.', ef: { aprov: -7 } } }] },
-  { id: 'camisetas', se: e => e.aprov > 68, t: 'Seu rosto nas camisetas', x: 'Com o povo do seu lado, o seu partido sugere mudar a lei para você governar por mais tempo.', op: [
+  { id: 'camisetas', se: e => e.aprov > 68 && Regime.eleito(e), t: 'Seu rosto nas camisetas', x: 'Com o povo do seu lado, o seu partido sugere mudar a lei para você governar por mais tempo.', op: [
     { t: 'Recusar na televisão', x: 'O discurso dura três minutos e vai parar nos livros de escola. Metade do partido para de falar com você.', ef: { prest: 5, aprov: -2 } },
     { t: 'Deixar o assunto crescer', x: 'Faixas aparecem nas ruas. Ninguém sabe quem pagou.', ef: { aprov: 3, prest: -4 }, depois: { em: [2, 4], ch: .7, x: 'Milhares de pessoas marcharam contra a ideia de esticar o seu mandato.', ef: { aprov: -11 } } },
-    { t: 'Usar o apoio numa reforma difícil', x: 'Entre aplausos, a reforma passa em uma semana.', ef: { aprov: -7 }, faz: e => { e.reforma = Math.min(1.5, e.reforma + .35); } }] },
+    { t: 'Usar o apoio numa reforma difícil', x: 'Entre aplausos, a reforma passa em uma semana.', ef: { aprov: -7 }, faz: e => { e.reforma = Math.max(e.reforma, Math.min(2.5, e.reforma + .7)); } }] },
   { id: 'cofre', se: e => e.caixa > 5, t: 'Cofre cheio', x: 'Sobrou dinheiro, e todo mundo tem uma ideia para ele.', op: [
     { t: 'Devolver ao povo', x: 'Cada família recebe um depósito de surpresa.', ef: { caixa: -.9, aprov: 7, eco: .3 } },
     { t: 'Guardar para o futuro', x: 'O dinheiro fica num fundo, rendendo devagar.', ef: { caixa: -.8, prest: 3, aprov: -1 }, depois: { em: [9, 14], x: 'O fundo para o futuro rendeu mais do que o esperado.', ef: { caixa: 1.2, prest: 2 } } },
@@ -251,7 +251,7 @@ const CRISES = [
     { t: 'Esfriar com juros altos', x: 'Os empréstimos somem, e os preços param.', ef: { eco: -.8, aprov: -2, caixa: .1 } },
     { t: 'Chamar trabalhadores de fora', x: 'Os aviões chegam cheios de gente {do:A} e {do:B}.', ef: { eco: .2, relA: 5, relB: 5, aprov: -5 } },
     { t: 'Deixar ferver', x: 'As lojas vendem como nunca.', ef: { aprov: 4 }, depois: { em: [3, 6], ch: .7, x: 'Os preços subiram tanto que os salários não acompanharam.', ef: { aprov: -9, eco: -.6 } } }] },
-  { id: 'urnas', se: e => e.ate - e.mes < 13 && e.ate - e.mes > 3 && Regras.sistema(e.pais) !== 'partido', t: 'O boato da votação', x: 'Corre na internet que a próxima votação já tem resultado pronto. É mentira, mas a mentira corre bem.', op: [
+  { id: 'urnas', se: e => Regime.eleito(e) && e.ate - e.mes < 13 && e.ate - e.mes > 3 && Regras.sistema(e.pais) !== 'partido', t: 'O boato da votação', x: 'Corre na internet que a próxima votação já tem resultado pronto. É mentira, mas a mentira corre bem.', op: [
     { t: 'Convidar observadores de fora', x: 'Gente de vinte países vai conferir tudo. Nem todos aqui gostam disso.', ef: { caixa: -.08, prest: 4, aprov: -2 } },
     { t: 'Processar quem espalha', x: 'Os processos viram mais assunto que o boato.', ef: { aprov: -3, prest: -3 }, depois: { em: [2, 3], x: 'A justiça provou que o boato da votação era pago por uma empresa.', ef: { aprov: 4 } } },
     { t: 'Não comentar', x: 'O silêncio passa despercebido, por enquanto.', ef: {}, depois: { em: [1, 3], ch: .55, x: 'O boato da votação cresceu, e metade do país acreditou.', ef: { aprov: -8 } } }] },

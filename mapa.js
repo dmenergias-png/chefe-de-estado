@@ -55,14 +55,14 @@ const Mapa = (() => {
   const faixa = (z, f) => { const g = nivel(z); if (g.faixas[f.i]) return g.faixas[f.i]; const c = new Path2D(); for (const k of f.front) segue(c, pontos(z, arcos[k])); return g.faixas[f.i] = c; };
 
   // ---------- um quadro do mapa ----------
-  let seu = null, relevo = null, ocupados = [], relacoes = null;
-  const OCUPADO = ['#eda9bb', '#9c1540'], FORA = ['#efece1', '#c3bda9'];
+  let seu = null, relevo = null, ocupados = [], anexados = [], relacoes = null;
+  const OCUPADO = ['#eda9bb', '#9c1540'], ANEXADO = ['#d43f69', '#8f1236'], FORA = ['#efece1', '#c3bda9'];
   // vermelho para quem não gosta de você, azul para quem gosta
   const hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), mistura = (a, b, t) => { const x = hex(a), y = hex(b); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
   const corRel = r => { const t = Math.min(1, Math.abs(r) / 80); return r < 0 ? [mistura('#f4efe0', '#d9566f', t), mistura('#c9bfa5', '#8f1236', t)] : [mistura('#f4efe0', '#4f9ec4', t), mistura('#c9bfa5', '#155a80', t)]; };
   const cores = f => {
     const id = f.d.dono || f.id; if (f.d.miudo || (!f.d.dono && f.d.cor == null)) return MIUDO;
-    if (id === seu) return relacoes && relacoes[id] ? ['#1470a6', '#0b3a59'] : SEU; if (ocupados.includes(id)) return OCUPADO;
+    if (id === seu) return relacoes && relacoes[id] ? ['#1470a6', '#0b3a59'] : SEU; if (anexados.includes(id)) return ANEXADO; if (ocupados.includes(id)) return OCUPADO;
     return relacoes ? relacoes[id] == null ? FORA : corRel(relacoes[id]) : TERRA[porId[id].d.cor];
   };
   const riscos = (() => { const c = document.createElement('canvas'); c.width = c.height = 10; const g = c.getContext('2d'); g.strokeStyle = 'rgba(120,100,80,.55)'; g.lineWidth = 1.4; g.beginPath(); for (const d of [-10, 0, 10]) { g.moveTo(d, 10); g.lineTo(d + 10, 0); } g.stroke(); return c; })();
@@ -221,8 +221,8 @@ const Mapa = (() => {
 
   return api = {
     aoTocar() {}, aoMover() {}, corRel,
-    // o que muda de cor durante a partida: países ocupados e, se ligado, a relação de cada um com você
-    pinta({ ocup = ocupados, rel = relacoes }) { if (JSON.stringify([ocup, rel]) === JSON.stringify([ocupados, relacoes])) return; ocupados = ocup.slice(); relacoes = rel; guarda.clear(); pede(); },
+    // o que muda de cor durante a partida: países ocupados, países anexados (quase da sua cor) e, se ligado, a relação de cada um com você
+    pinta({ ocup = ocupados, anex = anexados, rel = relacoes }) { if (JSON.stringify([ocup, anex, rel]) === JSON.stringify([ocupados, anexados, relacoes])) return; ocupados = ocup.slice(); anexados = anex.slice(); relacoes = rel; guarda.clear(); pede(); },
     // posição na tela de um ponto do mapa, na cópia do mundo mais perto do meio
     tela: (x, y) => [larg / dpr / 2 + (mod(x - v.x + L / 2, L) - L / 2) * v.s, alt / dpr / 2 + (y - v.y) * v.s],
     latitude: y => (Math.atan(Math.exp((Y0 - y * 2 * Math.PI / L) / 1.25)) - Math.PI / 4) / .4,

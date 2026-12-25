@@ -34,19 +34,19 @@ const Tela = (() => {
     prest: ['Prestígio', 'Quanto os outros países ouvem você, de 0 a 100. Ajuda em acordos, na ONU e para mediar guerras.'], tensao: ['Tensão', 'A tensão do mundo inteiro, de 0 a 100. Em 100 começa a guerra mundial. A partida continua, mas nada fica igual.']
   };
   const MEDS = Object.keys(MED), REC = ['energia', 'comida', 'industria', 'tecnologia'], RNOME = ['Energia', 'Comida', 'Indústria', 'Tecnologia'], perigo = () => jogo && CENARIOS[jogo.cen].perigo;
-  const nomeDe = k => k === 'perigo' ? perigo().nome : MED[k] ? MED[k][0] : /^r\d$/.test(k) ? RNOME[+k[1]] : k === 'frente' ? 'Linha de frente' : 'Relação';
-  const paisDe = (k, q) => k[3] === ':' ? k.slice(4) : q[k[3]], iconeDe = (k, q = {}) => k === 'perigo' ? Icone('perigo-' + jogo.cen) : MED[k] ? Icone(k) : /^r\d$/.test(k) ? Icone(REC[+k[1]]) : k === 'frente' ? Icone('guerra') : PAIS[paisDe(k, q)] ? band(PAIS[paisDe(k, q)]) : Icone('relacao');
+  const nomeDe = k => k === 'perigo' ? perigo().nome : MED[k] ? MED[k][0] : /^r\d$/.test(k) ? RNOME[+k[1]] : k === 'frente' ? 'Linha de frente' : k === 'apoio' ? Regime.tipo(jogo).sustenta || 'Apoio' : k === 'cofre' ? 'Cofre secreto' : k === 'votos' ? 'Apoio comprado' : 'Relação', eDinheiro = k => k === 'caixa' || k === 'cofre';
+  const paisDe = (k, q) => k[3] === ':' ? k.slice(4) : q[k[3]], iconeDe = (k, q = {}) => k === 'perigo' ? Icone('perigo-' + jogo.cen) : MED[k] ? Icone(k) : /^r\d$/.test(k) ? Icone(REC[+k[1]]) : k === 'frente' ? Icone('guerra') : k === 'apoio' ? Icone(Regime.tipo(jogo).icone) : k === 'cofre' ? Icone('mala') : k === 'votos' ? Icone('voto') : PAIS[paisDe(k, q)] ? band(PAIS[paisDe(k, q)]) : Icone('relacao');
   const bom = (k, v) => (k === 'tensao' || k === 'perigo') ? v < 0 : v > 0, valor = (k, v) => k === 'caixa' ? dinheiro(v) : k === 'eco' ? num(v, 1) + '%' : num(v), breve = (k, v) => k === 'caixa' ? (v < -.0005 ? '−' : '') + trocado(v) : valor(k, v);
-  const sinal = (k, v) => (v > 0 ? '+' : '−') + (k === 'caixa' ? 'US$ ' + trocado(v) : num(Math.abs(v), k === 'eco' || Math.abs(v) < .95 ? 1 : 0));
+  const sinal = (k, v) => (v > 0 ? '+' : '−') + (eDinheiro(k) ? 'US$ ' + trocado(v) : num(Math.abs(v), k === 'eco' || Math.abs(v) < .95 ? 1 : 0));
   const triang = v => `<svg class="seta" viewBox="0 0 10 8" aria-hidden="true"><path d="${v > 0 ? 'M5 0 10 8H0Z' : 'M5 8 0 0H10Z'}"/></svg>`;
   // antes de decidir, só o dinheiro é exato; o resto mostra a direção e a força (de uma a três setas)
   const setas = (k, v) => { const f = k === 'eco' ? [.3, .7] : k.startsWith('rel') ? [8, 18] : /^r\d/.test(k) ? [5, 10] : [3, 7], a = Math.abs(v), n = a < f[0] ? 1 : a < f[1] ? 2 : 3; return triang(v).repeat(n) + `<span class="fora">${v > 0 ? 'sobe' : 'desce'} ${['pouco', '', 'muito'][n - 1]}</span>`; };
-  const chip = (k, v, exato, q) => `<li class="${bom(k, v) ? 'bom' : 'ruim'}">${iconeDe(k, q)}<span>${k === 'caixa' ? sinal(k, v) : k.startsWith('rel') && PAIS[paisDe(k, q)] ? 'Relação' : nomeDe(k)}</span>${k === 'caixa' ? '' : exato ? `<b>${sinal(k, v)}</b>` : setas(k, v)}</li>`;
+  const chip = (k, v, exato, q) => `<li class="${bom(k, v) ? 'bom' : 'ruim'}">${iconeDe(k, q)}<span>${k === 'caixa' ? sinal(k, v) : k === 'cofre' ? 'Cofre secreto ' + sinal(k, v) : k.startsWith('rel') && PAIS[paisDe(k, q)] ? 'Relação' : nomeDe(k)}</span>${eDinheiro(k) ? '' : exato ? `<b>${sinal(k, v)}</b>` : setas(k, v)}</li>`;
   const previa = (ef, q = {}, depois) => `<ul class="chips">${Object.entries(ef || {}).filter(([, v]) => Math.abs(v) >= .005).map(([k, v]) => chip(k, v, false, q)).join('')}${depois ? `<li>${Icone('relogio')}<span>Pode ter volta depois</span></li>` : ''}</ul>`;
-  const efeitos = (feito, q = {}) => { const m = new Map(); for (const [k, v] of feito) m.set(k, (m.get(k) || 0) + v); const l = [...m].filter(([k, v]) => Math.abs(v) >= (k === 'caixa' ? .002 : .05)); return l.length ? `<ul class="chips">${l.map(([k, v]) => chip(k, v, true, q)).join('')}</ul>` : ''; };
+  const efeitos = (feito, q = {}) => { const m = new Map(); for (const [k, v] of feito) m.set(k, (m.get(k) || 0) + v); const l = [...m].filter(([k, v]) => Math.abs(v) >= (eDinheiro(k) ? .002 : .05)); return l.length ? `<ul class="chips">${l.map(([k, v]) => chip(k, v, true, q)).join('')}</ul>` : ''; };
   const motivos = (k, l) => `<ul class="motivos">${l.filter(x => Math.abs(x[1]) >= (k === 'caixa' ? .002 : .05)).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).map(([p, v]) => `<li><span>${p}</span><b class="${bom(k, v) ? 'bom' : 'ruim'}">${sinal(k, v)}</b></li>`).join('') || '<li><span>Quase nada mudou.</span></li>'}</ul>`;
   const cena = (id, q = {}, titulo) => Cenas.de(id, { M: q.M || meu.id, A: q.A, B: q.B }, titulo);
-  const governo = () => jogo && jogo.nome ? 'Governo ' + esc(jogo.nome) : 'Seu governo';
+  const governoDe = j => { const t = Regime.reg(j); return j.nome ? Regime.TIPOS[t].lider + ' ' + esc(j.nome) : { ditadura: 'Seu regime', monarquia: 'Seu reino', imperio: 'Seu império' }[t] || 'Seu governo'; }, governo = () => jogo ? governoDe(jogo) : 'Seu governo';
 
   // ---------- um gráfico de linha pequeno: a linha estica com a tela e o texto fica fora dela ----------
   function grafico(k, titulo) {
@@ -66,7 +66,7 @@ const Tela = (() => {
     if (!visto) topo.innerHTML = `<button type="button" class="eu" data-g="pais:${meu.id}"><span class="retrato"></span><span class="quem"><b>${band(meu)}<span>${curto(meu)}</span></b><small></small></span></button><div class="ferramentas"><button type="button" data-g="busca" aria-label="Procurar país">${Icone('lupa')}</button><button type="button" data-g="menu" aria-label="Menu">${Icone('menu')}</button></div>
       <div class="medidores">${MEDS.map(k => `<button type="button" data-g="medidor:${k}" data-k="${k}">${Icone(k)}<span><b></b><small>${MED[k][0]}</small></span></button>`).join('')}</div>${p ? `<button type="button" class="perigo" data-g="medidor:perigo" data-k="perigo">${Icone('perigo-' + jogo.cen)}<span>${p.nome}</span><i><u></u></i><b></b></button>` : ''}`;
     const h = humor(jogo.aprov); if (!visto || visto.humor !== h) topo.querySelector('.retrato').innerHTML = Rostos.meuSvg(h);
-    topo.querySelector('.quem small').textContent = jogo.fim ? (jogo.fim === 'mandato' ? 'Fim do mandato' : 'Fim do governo') : `${data(jogo.mes)}`; topo.querySelector('.eu').title = `Mês ${jogo.mes - jogo.inicio + 1} de ${jogo.ate - jogo.inicio}`;
+    topo.querySelector('.quem small').textContent = jogo.fim ? (jogo.fim === 'mandato' ? 'Fim do mandato' : jogo.fim === 'conquista' ? 'Fim da partida' : 'Fim do governo') : `${data(jogo.mes)}`; topo.querySelector('.eu').title = `Mês ${jogo.mes - jogo.inicio + 1} de ${jogo.ate - jogo.inicio}`;
     for (const b of topo.querySelectorAll('[data-k]')) {
       const k = b.dataset.k, v = jogo[k], de = visto ? visto[k] : v, el = b.querySelector('b'), d = v - de; b.classList.toggle('alerta', alerta(k)); b.setAttribute('aria-label', `${nomeDe(k)}: ${valor(k, v)}`);
       if (k === 'perigo') b.querySelector('u').style.width = v + '%';
@@ -95,11 +95,11 @@ const Tela = (() => {
 
   // ---------- a partida e o mapa ----------
   function mapa() {
-    const j = jogo; if (!j) { Vivo.mostra({}); Mapa.pinta({ ocup: [], rel: null }); return; }
+    const j = jogo; if (!j) { Vivo.mostra({}); Mapa.pinta({ ocup: [], anex: [], rel: null }); return; }
     // durante a guerra mundial, o mapa mostra os dois blocos em vez das relações
     const blocos = !verRel && j.mundial, leg = $('#legenda'); leg.hidden = !verRel && !blocos; leg.innerHTML = blocos ? `Guerra mundial<i class="blocos-cor"></i><span><span>${curto(PAIS[j.mundial.E])}</span><span>${j.mundial.neutro ? curto(PAIS[Mundial.chefe(j, 'nos')] || meu) : 'Seu bloco'}</span></span>` : 'Relação com você<i></i><span><span>Péssima</span><span>Ótima</span></span>';
-    if (blocos) Mapa.pinta({ ocup: j.ocup, rel: Object.fromEntries(PAISES.filter(p => p.id !== j.pais && !j.ocup.includes(p.id)).map(p => { const l = Mundial.lado(j, p.id); return [p.id, l === 'eles' ? -92 : l === 'nos' ? 92 : 0]; }).concat(j.mundial.neutro ? [] : [[j.pais, 100]])) }); else
-    Mapa.pinta({ ocup: j.ocup, rel: verRel ? Object.fromEntries(PAISES.filter(p => p.id !== j.pais && !j.ocup.includes(p.id)).map(p => [p.id, Math.round(Mundo.relacao(j, p.id) / 4) * 4])) : null });
+    const anex = Object.keys(j.anex); if (blocos) Mapa.pinta({ ocup: j.ocup, anex, rel: Object.fromEntries(PAISES.filter(p => p.id !== j.pais && !j.ocup.includes(p.id)).map(p => { const l = Mundial.lado(j, p.id); return [p.id, l === 'eles' ? -92 : l === 'nos' ? 92 : 0]; }).concat(j.mundial.neutro ? [] : [[j.pais, 100]])) }); else
+    Mapa.pinta({ ocup: j.ocup, anex, rel: verRel ? Object.fromEntries(PAISES.filter(p => p.id !== j.pais && !j.ocup.includes(p.id)).map(p => [p.id, Math.round(Mundo.relacao(j, p.id) / 4) * 4])) : null });
     Vivo.mostra({ eu: j.pais, lacos: j.trat.map(t => ({ id: t.com, t: t.t })), guerras: j.guerras.map(g => ({ id: g.com, frente: g.frente })), outras: [...j.outras, ...Mundial.batalhas(j)].filter(w => w.A !== j.pais || !Guerra.com(j, w.B)), rival: j.rival, perigo: perigo() && j.perigo > 0 ? { cen: j.cen, v: j.perigo, sem: j.raiz } : null });
   }
   function poe(novo, { nova } = {}) { jogo = novo; if (novo) { meu = PAIS[novo.pais]; dados.jogo = novo; } else delete dados.jogo; if (nova || !novo) visto = null; grava(); alto(); mapa(); }
@@ -114,5 +114,5 @@ const Tela = (() => {
     try { acoes[n](...a); } catch (x) { console.error(x); avisa('Algo deu errado nesta tela. O jogo voltou para o mês.'); fecha(); if (jogo) { noPalco(''); acoes.casa(); } }
   });
   for (const d of document.querySelectorAll('dialog')) d.addEventListener('click', ev => { if (ev.target === d) d.close(); });
-  return { $, painel, PAIS, TUDO, JOGAVEIS, dados, grava, limpa, esc, curto, plural, O, com, texto, frase, num, MESES, data, vezes, dolar, gente, dinheiro, trocado, band, MED, MEDS, REC, RNOME, nomeDe, iconeDe, bom, valor, breve, sinal, triang, previa, efeitos, motivos, cena, governo, grafico, humor, conta, calmo, mostra, noPalco, abre, fecha, avisa, titulo, largo, mede, mapa, poe, larga, retoma, relacoes, em, acoes, get meu() { return meu; }, set meu(p) { meu = p; }, get jogo() { return jogo; }, get verRel() { return verRel; } };
+  return { $, painel, PAIS, TUDO, JOGAVEIS, dados, grava, limpa, esc, curto, plural, O, com, texto, frase, num, MESES, data, vezes, dolar, gente, dinheiro, trocado, band, MED, MEDS, REC, RNOME, nomeDe, iconeDe, bom, valor, breve, sinal, triang, previa, efeitos, motivos, cena, governo, governoDe, grafico, humor, conta, calmo, mostra, noPalco, abre, fecha, avisa, titulo, largo, mede, mapa, poe, larga, retoma, relacoes, em, acoes, get meu() { return meu; }, set meu(p) { meu = p; }, get jogo() { return jogo; }, get verRel() { return verRel; } };
 })();

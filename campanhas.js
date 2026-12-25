@@ -8,7 +8,7 @@ const Campanhas = (() => {
   const cheios = () => l.filter(s => s && s.jogo).length, mesma = (a, b) => !!a && !!b && a.raiz === b.raiz && a.pais === b.pais && a.mes === b.mes && a.acoes === b.acoes && a.caixa === b.caixa && !a.crise === !b.crise && a.fim === b.fim, guardada = j => l.some(s => s && mesma(s.jogo, j));
   function chegou(i, s) { const x = arruma(s); if (x && x.quando > (l[i]?.quando || 0)) { l[i] = x; grava(); return true; } }
   const quando = t => { const d = new Date(t); return d.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' }) + ', ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); };
-  const nome = j => j.nome ? 'Governo ' + esc(j.nome) : T.curto(PAIS[j.pais]);
+  const nome = j => j.nome ? T.governoDe(j) : T.curto(PAIS[j.pais]);
   let depois = '';
   function abre(d) {
     if (typeof d === 'string') depois = d; const j = T.jogo || dados.jogo;

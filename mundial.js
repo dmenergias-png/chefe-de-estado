@@ -73,6 +73,7 @@ const Mundial = (() => {
   function mes(e) {
     const m = e.mundial; if (!m) return; const p = pesos(e), t = e.mes - m.desde, d = {};
     m.nos = m.nos.filter(id => !e.ocup.includes(id)); m.eles = m.eles.filter(id => !e.ocup.includes(id)); if (e.ocup.includes(m.E)) { m.E = m.eles.sort((a, b) => F(e, b) - F(e, a)).shift() || m.E; }
+    if (!m.neutro && !m.eles.length && e.ocup.includes(m.E)) { e.noticias.push({ x: 'O outro bloco ficou sem nenhum exército de pé. A guerra mundial acabou.', seu: 1, c: 'm-vitoria', feito: termina(e, 'vitoria') }); return; }
     for (const k in m.fr) { let v = (p[k].parte - .5) * 58 + (R().dado(e) - .5) * 17; if (Math.abs(m.fr[k]) > 50 && v * m.fr[k] > 0) v *= .6; d[k] = anda(e, k, v); }
     if (!m.neutro) { const o = POSTURAS[m.postura]; R().muda(e, 'forca', o.forca * (1 + e.forca / 90), 'Guerra mundial'); R().muda(e, 'aprov', o.aprov - Math.min(1, t * .05), 'Guerra mundial'); Exercito.perde(e, m.postura === 'avancar' ? .985 : .994); const casa = regiao(P(e.pais)); if (m.fr[casa] < -55) R().muda(e, 'aprov', -2, 'Bombas perto de casa'); }
     for (const id of [...time(e, 'eles'), ...m.nos]) Exercito.fere(e, id, .988); if (e.tensao < 88) R().muda(e, 'tensao', 88 - e.tensao, 'Guerra mundial');
@@ -87,7 +88,7 @@ const Mundial = (() => {
 
   // ---------- os capítulos ----------
   function capitulo(e, t) {
-    const m = e.mundial, v = placar(m), ja = id => m.feitos.includes(id), poe = (id, A, B) => { m.feitos.push(id); m.ult = e.mes; e.fila.unshift({ id, A, B }); }; if (m.final) return;
+    const m = e.mundial, v = placar(m), ja = id => m.feitos.includes(id), poe = (id, A, B = A) => { m.feitos.push(id); m.ult = e.mes; e.fila.unshift({ id, A, B }); }; if (m.final) return;
     const forte = l => l.slice().sort((a, b) => F(e, b) - F(e, a))[0];
     if (m.neutro) {
       if (Math.abs(v) >= 55 || t >= 17) { m.final = 1; return poe('m-fora', v >= 0 ? m.E : chefe(e, 'nos') || m.E, v >= 0 ? chefe(e, 'nos') || m.E : m.E); }

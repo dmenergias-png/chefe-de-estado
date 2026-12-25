@@ -10,7 +10,7 @@ const Secreto = (() => {
   const comeca = e => { e.sec = 0; e.digital = 0; e.esp = {}; };
   const sabe = (e, id) => e.esp && e.esp[id] != null && e.mes - e.esp[id] <= 8;
   function pode(e, id, k) {
-    if (e.fim) return 'A partida acabou.'; if (e.ocup.includes(id)) return 'O país está ocupado por você.'; if (k === 'sabota' && !Exercito.nuclear(e, id)) return 'Eles não têm ogivas.'; if (k === 'espiona' && sabe(e, id)) return 'Seus espiões já estão lá.';
+    if (e.fim) return 'A partida acabou.'; if (e.anex[id]) return 'Já faz parte do seu país.'; if (e.ocup.includes(id)) return 'O país está ocupado por você.'; if (k === 'sabota' && !Exercito.nuclear(e, id)) return 'Eles não têm ogivas.'; if (k === 'espiona' && sabe(e, id)) return 'Seus espiões já estão lá.';
     if (e.acoes < 1) return 'Acabaram as ações do mês.'; if (e.feitas.includes('s' + k + ':' + id)) return 'Já tentou neste mês.'; return '';
   }
   function chance(e, id, k) {
