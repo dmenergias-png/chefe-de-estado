@@ -1,0 +1,213 @@
+// As contas do jogo. Não sabe nada da tela: recebe a situação e o que foi feito, e devolve a situação seguinte.
+// Dinheiro (caixa e custos) é sempre em % da economia anual do país, para valer igual para todos.
+// Usa Mundo (computador.js) para os outros países e Guerra (guerra.js) para os conflitos.
+const Regras = (() => {
+  const MANDATO = 48, LIMITE_DIVIDA = -25, VERSAO = 6;
+  const FAIXA = { eco: [-12, 12], aprov: [0, 100], forca: [1, 100], prest: [0, 100], tensao: [0, 100], perigo: [0, 100], caixa: [-999, 999] };
+  // crescimento normal de cada país, em % por ano: estimativas do jogo
+  const RITMO = { BRA: 2.2, ARG: 2.5, MEX: 1.6, USA: 2.1, CAN: 1.7, PRT: 1.9, ESP: 2.1, FRA: 1.1, GBR: 1.3, DEU: .9, ITA: .7, RUS: 1.2, CHN: 4.4, IND: 6.3, JPN: .8, KOR: 2, ZAF: 1.3 };
+  // cada nível (0, 1, 2): dinheiro em % ao ano e efeito na economia e na aprovação
+  const ORCAMENTO = {
+    imposto: { nome: 'Impostos', niveis: ['Baixo', 'Médio', 'Alto'], caixa: [27, 31, 34.5], eco: [.6, 0, -.7], aprov: [6, 0, -9], sobre: 'Alto enche o caixa, mas freia a economia e irrita o povo.' },
+    saude: { nome: 'Saúde e educação', niveis: ['Pouco', 'Normal', 'Muito'], caixa: [-7.5, -9, -11], eco: [-.3, 0, .4], aprov: [-9, 0, 7], sobre: 'Agrada ao povo e ajuda a economia.' },
+    obras: { nome: 'Obras', niveis: ['Pouco', 'Normal', 'Muito'], caixa: [-2.8, -4, -5.7], eco: [-.6, 0, .7], aprov: [-2, 0, 2], sobre: 'É o gasto que mais move a economia.' },
+    defesa: { nome: 'Defesa', niveis: ['Pouco', 'Normal', 'Muito'], caixa: [-2, -3, -4.6], eco: [0, 0, 0], aprov: [0, 0, -1], sobre: 'Muda as Forças devagar.' },
+    social: { nome: 'Ajuda social', niveis: ['Pouco', 'Normal', 'Muito'], caixa: [-8.6, -10, -11.8], eco: [-.1, 0, .1], aprov: [-9, 0, 7], sobre: 'Protege os mais pobres e segura a aprovação.' }
+  };
+  const FIXO = -3; // funcionários, prédios e o resto da máquina
+  const ACOES = {
+    obra: { nome: 'Obra grande', grupo: 'Em casa', custo: .25, ef: { eco: .3, aprov: 1.5 }, sobre: 'Ajuda agora e de novo quando ficar pronta.' },
+    social: { nome: 'Programa social', grupo: 'Em casa', custo: .2, ef: { aprov: 4 }, sobre: 'Dinheiro direto para quem precisa.' },
+    reforma: { nome: 'Reforma', grupo: 'Em casa', custo: 0, ef: { aprov: -4 }, sobre: 'O povo reclama, mas a economia melhora para sempre.' },
+    discurso: { nome: 'Discurso à nação', grupo: 'Em casa', custo: 0, ef: { aprov: 2.5 }, sobre: 'Funciona melhor quando a economia vai bem.' },
+    energia: { nome: 'Investir em energia', grupo: 'Recursos', custo: .2, rec: 0 },
+    comida: { nome: 'Investir em comida', grupo: 'Recursos', custo: .2, rec: 1 },
+    industria: { nome: 'Investir em indústria', grupo: 'Recursos', custo: .2, rec: 2 },
+    tecnologia: { nome: 'Investir em tecnologia', grupo: 'Recursos', custo: .2, rec: 3 },
+    cupula: { nome: 'Receber uma cúpula', grupo: 'Mundo e forças', custo: .15, ef: { prest: 5, tensao: -3 }, sobre: 'Líderes de fora na sua capital.' },
+    exercicio: { nome: 'Exercício militar', grupo: 'Mundo e forças', custo: .08, ef: { forca: 2, prest: 1, tensao: 3 }, sobre: 'Mostra força e deixa o mundo nervoso.' },
+    equipamento: { nome: 'Comprar equipamento', grupo: 'Mundo e forças', custo: .3, ef: { forca: 3, tensao: 1 }, sobre: 'Aumenta as Forças por muito tempo.' }
+  };
+  // Dificuldade. caixa e aprov: como o governo começa; povo: paciência (soma no alvo da aprovação); renda: sobra ou falta por ano, em % da economia;
+  // crise e sorte: peso do lado ruim e do lado bom das crises; perigo: ritmo do perigo do cenário; mundo: ousadia dos outros; tensao: tensão de costume;
+  // oposicao: pontos que o outro lado leva na votação; meta: quanto acima do normal o país precisa crescer no objetivo econômico.
+  const NIVEIS = {
+    facil: { nome: 'Fácil', sobre: 'Cofre cheio e povo paciente. Bom para aprender.', caixa: 5, aprov: 60, povo: 7, renda: .4, crise: .75, sorte: 1.1, perigo: .8, mundo: .5, tensao: -5, oposicao: 0, meta: 3 },
+    medio: { nome: 'Médio', sobre: 'Dá para errar, mas não muito.', caixa: 2, aprov: 54, povo: 0, renda: 0, crise: 1, sorte: 1, perigo: 1, mundo: 1, tensao: 0, oposicao: 3, meta: 4.5 },
+    dificil: { nome: 'Difícil', sobre: 'Cofre vazio, povo impaciente e crises mais pesadas.', caixa: 0, aprov: 49, povo: -2, renda: -.35, crise: 1.25, sorte: .93, perigo: 1.2, mundo: 1.6, tensao: 2, oposicao: 3, meta: 5 },
+    impossivel: { nome: 'Impossível', sobre: 'Dívida, protestos e um mundo hostil desde o primeiro dia. Quase ninguém chega ao fim.', caixa: -6, aprov: 42, povo: -6, renda: -1, crise: 1.65, sorte: .82, perigo: 1.75, mundo: 3.2, tensao: 12, oposicao: 5, meta: 5 }
+  };
+  const nivel = e => NIVEIS[e.nivel];
+  const PARLAMENTO = 'CAN PRT ESP GBR DEU ITA IND JPN ZAF'.split(' '), PARTIDO = ['CHN'];
+  const sistema = id => PARLAMENTO.includes(id) ? 'parlamento' : PARTIDO.includes(id) ? 'partido' : 'eleicao';
+
+  // ---------- ajudantes ----------
+  const lim = (v, a, b) => Math.max(a, Math.min(b, v)), copia = e => JSON.parse(JSON.stringify(e));
+  const INDICE = {}; for (const p of PAISES) INDICE[p.id] = p; const pais = id => INDICE[id];
+  const dado = e => { e.sem = (e.sem + 0x6D2B79F5) | 0; let t = Math.imul(e.sem ^ (e.sem >>> 15), 1 | e.sem); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const sorteia = (e, l) => l[Math.floor(dado(e) * l.length)];
+  const cenario = e => CENARIOS[e.cen], arr = (v, c = 1) => Math.round(v * c) / c;
+  const foto = e => [arr(e.eco, 10), arr(e.aprov), arr(e.caixa, 100), arr(e.forca), arr(e.prest), arr(e.tensao), arr(e.perigo)]; // um retrato do mês, para os gráficos
+  const marco = (e, x, q = {}, p = 1) => { e.marcos.push({ mes: e.mes, x, A: q.A, B: q.B, p }); };
+
+  // muda um medidor e anota de onde veio
+  function muda(e, m, v, por) {
+    if (!v) return 0;
+    const antes = e[m]; e[m] = lim(antes + v, ...FAIXA[m]); const d = e[m] - antes; if (!d) return 0;
+    const l = e.porque[m] = e.porque[m] || [], igual = l.find(x => x[0] === por); if (igual) igual[1] += d; else l.push([por, d]);
+    return d;
+  }
+  // chaves: medidores, r0 a r3 (recursos), relA e relB (relação com os países do papel A e B)
+  function aplica(e, ef, por, q = {}) {
+    const feito = [];
+    for (const [k, v] of Object.entries(ef)) {
+      if (k === 'relA' || k === 'relB') { const id = q[k[3]]; if (id && id !== e.pais) feito.push(['rel:' + id, Mundo.mexe(e, id, v)]); }
+      else if (/^r\d$/.test(k)) { const i = +k[1], a = e.res[i]; e.res[i] = lim(a + v, -100, 100); feito.push([k, e.res[i] - a]); }
+      else feito.push([k, muda(e, k, v, por)]);
+    }
+    return feito.filter(f => f[1]);
+  }
+  // vai um pouco na direção do alvo, e cada parte do alvo vira um motivo
+  function caminha(e, m, passo, base, partes) {
+    const natural = passo * (base - e[m]); muda(e, m, natural, natural < 0 ? 'Desgaste natural' : 'Recuperação natural');
+    for (const [por, v] of partes) muda(e, m, passo * v, por);
+  }
+
+  // ---------- começo ----------
+  function nova(id, semente, { cen = 'hoje', obj = 'eco', nivel: n = 'medio', nome = '' } = {}) {
+    const p = pais(id), s = CENARIOS[cen], N = NIVEIS[n], prest = Math.round(30 + p.forca * .45), tensao = s.tensao + N.tensao;
+    const e = {
+      v: VERSAO, pais: id, cen, obj, nivel: n, nome, raiz: semente | 0, sem: semente | 0, mes: 0, mandato: 1, ate: MANDATO, acoes: 3,
+      caixa: N.caixa, eco: RITMO[id] || 2, aprov: N.aprov, forca: p.forca, prest, tensao, perigo: s.perigo ? s.perigo.inicio : 0,
+      res: p.res.slice(), res0: p.res.slice(), base: { eco: RITMO[id] || 2, forca: p.forca, prest, tensao },
+      orc: { imposto: 1, saude: 1, obras: 1, defesa: 1, social: 1 }, reforma: 0, pib: 1, pib0: 1, baixa: 0, semCrise: 0,
+      fad: {}, feitas: [], usadas: {}, pend: [], fila: [], crise: null, noticias: [], porque: {}, ultimo: {}, fim: null,
+      hist: [], marcos: [], decisoes: [], campanha: 0, invadido: 0
+    };
+    Mundo.comeca(e); comecos(e); e.hist.push(foto(e)); e.crise = tiraCrise(e, true); return e;
+  }
+  const comecos = e => { e.pib0 = e.pib; e.inicio = e.mes; e.comeco = { caixa: e.caixa, eco: e.eco, aprov: e.aprov, forca: e.forca, prest: e.prest, tensao: e.tensao, perigo: e.perigo }; e.onu0 = e.onu.sim; };
+
+  // ---------- crises e propostas ----------
+  // junta o texto pronto com os países da vez; op pode depender da situação
+  function roteiro(e) {
+    if (!e.crise) return null;
+    const c = CRISES.find(x => x.id === e.crise.id) || PROPOSTAS[e.crise.id], q = e.crise;
+    const op = typeof c.op === 'function' ? c.op(e, q) : c.op, N = nivel(e);
+    // a dificuldade muda o tamanho dos efeitos das crises, e a tela já mostra o valor mudado
+    const pesa = ef => ef && Object.fromEntries(Object.entries(ef).map(([k, v]) => [k, v * (((k === 'tensao' || k === 'perigo') ? v > 0 : v < 0) ? N.crise : N.sorte)]));
+    return { id: q.id, q, proposta: !!PROPOSTAS[q.id], t: c.t, x: typeof c.x === 'function' ? c.x(e, q) : c.x, op: PROPOSTAS[q.id] ? op : op.map(o => ({ ...o, ef: pesa(o.ef), ...(o.depois && { depois: { ...o.depois, ef: pesa(o.depois.ef) } }) })) };
+  }
+  function papeis(e) {
+    const eu = pais(e.pais), perto = Mundo.ativos(e).filter(p => !Guerra.com(e, p.id)).sort((a, b) => Mundo.dist(eu, a) - Mundo.dist(eu, b)).slice(0, 7);
+    const a = sorteia(e, perto), b = sorteia(e, perto.filter(p => p !== a)); return { A: a.id, B: b.id };
+  }
+  function tiraCrise(e, ja) {
+    if (!ja && e.semCrise < 2 && dado(e) > (cenario(e).crises || .52)) { e.semCrise++; return null; }
+    const pode = c => (!c.cen || c.cen === e.cen) && (!c.se || c.se(e)), livre = (c, m) => e.usadas[c.id] == null || e.mes - e.usadas[c.id] > m;
+    let l = CRISES.filter(c => pode(c) && e.usadas[c.id] == null); if (!l.length) l = CRISES.filter(c => pode(c) && livre(c, 24)); if (!l.length) return null;
+    const suas = CRISES.filter(c => c.cen === e.cen && pode(c) && livre(c, 14)); if (suas.length && dado(e) < .5) l = suas; // no cenário, metade das crises é dele
+    const certas = l.filter(c => c.se && !c.cen && !c.comum); if (certas.length && dado(e) < .4) l = certas; // as que nascem da sua situação vêm mais
+    const c = sorteia(e, l); e.usadas[c.id] = e.mes; e.semCrise = 0; return { id: c.id, ...(c.quem ? c.quem(e) : papeis(e)) };
+  }
+  function decide(e0, i) {
+    if (!e0.crise || e0.fim) return { e: e0, feito: [] };
+    const e = copia(e0), c = roteiro(e), o = c.op[i], q = c.q, feito = aplica(e, o.ef || {}, c.t, q);
+    if (o.depois && dado(e) < (o.depois.ch ?? 1)) { const [a, b] = o.depois.em; e.pend.push({ mes: e.mes + a + Math.floor(dado(e) * (b - a + 1)), por: c.t, x: o.depois.x, ef: o.depois.ef, A: q.A, B: q.B, c: c.id }); }
+    const extra = o.faz ? o.faz(e, q) || {} : {};
+    if (!c.proposta) e.decisoes.push([e.mes, c.id, i, q.A, q.B, Math.round(feito.reduce((t, f) => t + (f[0] in FAIXA && f[0] !== 'caixa' ? Math.abs(f[1]) : 0), 0))]);
+    e.crise = e.fila.shift() || null; confere(e);
+    return { e, feito: [...feito, ...(extra.feito || [])], titulo: o.t, texto: extra.x || o.x, quem: q };
+  }
+
+  // ---------- ações em casa ----------
+  const peso = (e, a) => 1 / (1 + (e.fad[a] || 0));
+  const cansa = (e, a) => { e.fad[a] = (e.fad[a] || 0) + 1; };
+  function acoes(e) {
+    const s = cenario(e), suas = Object.fromEntries(Object.entries(s.acoes || {}).map(([k, a]) => [k, { ...a, grupo: s.nome }]));
+    return Object.entries({ ...suas, ...ACOES }).map(([id, a]) => {
+      const q = peso(e, id), ef = a.rec != null ? { ['r' + a.rec]: 7 } : { ...a.ef };
+      if (id === 'discurso' && e.eco < e.base.eco - .3) ef.aprov = 1;
+      return { id, ...a, ef: Object.fromEntries(Object.entries(ef).map(([k, v]) => [k, (k === 'tensao' || k === 'perigo' ? v < 0 : v > 0) ? v * q : v])), forte: q, feita: e.feitas.includes(id), pode: !e.fim && e.acoes > 0 && !e.feitas.includes(id) };
+    });
+  }
+  function agir(e0, id) {
+    const a = acoes(e0).find(x => x.id === id); if (!a || !a.pode) return { e: e0, feito: [] };
+    const e = copia(e0), feito = aplica(e, { ...(a.custo && { caixa: -a.custo }), ...a.ef }, a.nome);
+    if (id === 'reforma') e.reforma = Math.min(1.2, e.reforma + .2 * a.forte);
+    if (id === 'equipamento') e.base.forca = Math.min(100, e.base.forca + 2.5 * a.forte);
+    if (id === 'obra') e.pend.push({ mes: e.mes + 4 + Math.floor(dado(e) * 4), por: 'Obra inaugurada', x: 'A obra grande ficou pronta e foi inaugurada.', ef: { eco: .4 * a.forte, aprov: 3 * a.forte }, c: 'obra' });
+    e.acoes--; e.feitas.push(id); cansa(e, id); confere(e); return { e, feito };
+  }
+  function orcamento(e0, area, nivel) { const e = copia(e0); if (ORCAMENTO[area] && nivel >= 0 && nivel <= 2) e.orc[area] = nivel; return e; }
+
+  // quanto entra e sai por mês com o orçamento atual, em % da economia
+  function contas(e) {
+    const c = a => ORCAMENTO[a].caixa[e.orc[a]] / 12, gastos = FIXO / 12 + ['saude', 'obras', 'defesa', 'social'].reduce((t, a) => t + c(a), 0);
+    const impostos = c('imposto') + (nivel(e).renda + (e.eco - e.base.eco) * .35) / 12, juros = e.caixa < 0 ? e.caixa * .07 / 12 : 0, guerra = -Guerra.custo(e);
+    return { impostos, gastos, juros, guerra, saldo: impostos + gastos + juros + guerra };
+  }
+
+  // ---------- objetivos ----------
+  const cresceu = e => (e.pib / e.pib0 - 1) * 100, normal = e => ((1 + e.base.eco / 1200) ** MANDATO - 1) * 100;
+  const OBJETIVOS = {
+    eco: { nome: 'Potência econômica', sobre: 'Fazer a economia crescer bem mais do que o normal do seu país.', ve(e) { const meta = normal(e) + nivel(e).meta, v = cresceu(e); return { feito: v >= meta, itens: [['Crescimento no mandato', v, meta, '%']] }; } },
+    voz: { nome: 'Voz do mundo', sobre: 'Fazer 2 alianças novas e aprovar 3 propostas na ONU.', ve(e) { const a = e.trat.filter(t => t.t === 'alianca' && t.desde >= e.inicio && t.desde >= 0).length, o = e.onu.sim - e.onu0; return { feito: a >= 2 && o >= 3, itens: [['Alianças novas', a, 2, ''], ['Propostas aprovadas', o, 3, '']] }; } },
+    paz: { nome: 'Paz armada', sobre: 'Terminar sem guerra no seu território, com a tensão mundial abaixo de 35 e sem perder Forças.', ve(e) { return { feito: e.tensao < 35 && !e.invadido && !e.guerras.length && e.forca >= e.comeco.forca - 1, itens: [['Tensão mundial', e.tensao, 35, '', 1], ['Forças', e.forca, e.comeco.forca, '']], aviso: e.invadido ? 'Seu território já foi invadido neste mandato.' : '' }; } },
+    perigo: { nome: 'Vencer o perigo', sobre: 'Terminar o mandato com o perigo do cenário abaixo de 25.', ve(e) { return { feito: e.perigo < 25, itens: [[cenario(e).perigo ? cenario(e).perigo.nome : 'Perigo', e.perigo, 25, '', 1]] }; } }
+  };
+
+  // ---------- votação no fim do mandato ----------
+  function partesVoto(e) {
+    return [['Aprovação do povo', (e.aprov - 50) * .62], ['Economia', lim((cresceu(e) - normal(e)) * .8, -7, 7)], ['Objetivo cumprido', OBJETIVOS[e.obj].ve(e).feito ? 5 : 0], ['Campanha', e.campanha], ['Desgaste de outro mandato', (1 - e.mandato) * 3], ['Guerra em andamento', e.guerras.length ? -4 : 0], ['Força da oposição', -nivel(e).oposicao]].filter(p => p[1]);
+  }
+  function votacao(e) {
+    const partes = partesVoto(e), acaso = (dado(e) - .5) * 4, pct = lim(50 + partes.reduce((t, p) => t + p[1], 0) + acaso, 8, 92);
+    return { sistema: sistema(e.pais), pct: Math.round(pct * 10) / 10, partes, ganhou: pct >= 50 };
+  }
+  // quem vence pode seguir para outro mandato, com o mundo do jeito que ficou
+  function segue(e0, obj) {
+    if (!e0.voto || !e0.voto.ganhou) return e0;
+    const e = copia(e0); Object.assign(e, { fim: null, voto: null, mandato: e.mandato + 1, ate: e.ate + MANDATO, obj, acoes: 3, feitas: [], campanha: 0, invadido: 0 });
+    muda(e, 'aprov', 6, 'Vitória na votação'); comecos(e); e.crise = tiraCrise(e, true); return e;
+  }
+
+  function confere(e) {
+    if (e.fim) return;
+    if (e.tensao >= 100) e.fim = 'guerra'; else if (e.perigo >= 100) e.fim = 'perigo'; else if (e.guerras.some(g => g.frente <= -100)) e.fim = 'capital';
+    if (e.fim) e.crise = null;
+  }
+
+  // ---------- passar o mês ----------
+  function avanca(e0) {
+    if (e0.crise || e0.fim) return e0;
+    const e = copia(e0), orc = k => Object.entries(ORCAMENTO).map(([a, o]) => [o.nome, (o[k] || [0, 0, 0])[e.orc[a]]]), c = contas(e), s = cenario(e), r = s.perigo, risco = [[], []];
+    muda(e, 'caixa', c.impostos, 'Impostos'); muda(e, 'caixa', c.gastos, 'Gastos do governo'); muda(e, 'caixa', c.juros, 'Juros da dívida'); muda(e, 'caixa', c.guerra, 'Guerra e ocupação');
+    if (r) {
+      muda(e, 'perigo', r.passo * nivel(e).perigo * (.6 + dado(e) * .8) * (.8 + .4 * lim((e.mes - e.inicio) / MANDATO, 0, 1)), 'Avanço de todo mês'); muda(e, 'perigo', -r.freio * (e.orc[r.area] - 1), ORCAMENTO[r.area].nome);
+      risco[0].push([r.nome, r.eco * e.perigo / 100]); risco[1].push([r.nome, r.aprov * e.perigo / 100]);
+    }
+    const ganho = e.res.reduce((t, x, i) => t + x - e.res0[i], 0) / 100 * .8, aperto = e.caixa < -8 ? (e.caixa + 8) * .06 : 0, no = e.mes - e.inicio, dip = Mundo.efeitos(e);
+    caminha(e, 'eco', .12, e.base.eco, [...orc('eco'), ['Reformas', e.reforma], ['Recursos do país', lim(ganho, -2, 1.5)], ['Peso da dívida', aperto], ['Acordos comerciais', dip.comercio], ['Sanções', dip.sancoes], ['Guerra', e.guerras.length * -1.2], ...risco[0]]);
+    caminha(e, 'aprov', .1, 46 + nivel(e).povo - no * .12 - (e.mandato - 1) * 4, [...orc('aprov'), ['Economia', lim((e.eco - e.base.eco) * 6, -30, 12)], ['Medo da dívida', aperto * 6], ...risco[1]]);
+    caminha(e, 'forca', .05, e.base.forca, [['Defesa', e.base.forca * [-.22, 0, .22][e.orc.defesa]]]);
+    caminha(e, 'prest', .04, e.base.prest, [['Aprovação em casa', (e.aprov - 50) * .15], ['Alianças', dip.aliancas], ['Palavra quebrada', (e.palavra - 100) * .3]]);
+    caminha(e, 'tensao', .04, e.base.tensao, []);
+    e.pib *= 1 + e.eco / 1200; e.palavra = Math.min(100, e.palavra + .6);
+    for (const a in e.fad) { e.fad[a] *= .8; if (e.fad[a] < .05) delete e.fad[a]; }
+    e.mes++; e.acoes = 3; e.feitas = []; e.noticias = [];
+
+    Guerra.mes(e);
+    for (const q of e.pend.filter(q => q.mes <= e.mes)) { if (q.guerra) { Guerra.ataque(e, q.guerra); continue; } e.noticias.push({ x: q.x, A: q.A, B: q.B, seu: 1, c: q.c, feito: aplica(e, q.ef, q.por, q) }); }
+    e.pend = e.pend.filter(q => q.mes > e.mes);
+    if (s.noticias) { const l = Mundo.ativos(e), [x, ef] = sorteia(e, s.noticias), a = sorteia(e, l), b = sorteia(e, l.filter(p => p !== a)); e.noticias.push({ x, A: a.id, B: b.id, feito: aplica(e, ef, 'Notícias do mundo') }); }
+    Mundo.mes(e);
+    e.baixa = e.aprov < 10 ? e.baixa + 1 : 0; e.ultimo = e.porque; e.porque = {}; e.hist.push(foto(e));
+    confere(e);
+    if (!e.fim) { if (e.caixa <= LIMITE_DIVIDA) e.fim = 'divida'; else if (e.baixa >= 3) e.fim = 'povo'; else if (e.mes >= e.ate) { e.fim = 'mandato'; e.voto = votacao(e); } }
+    if (e.fim) { e.crise = null; e.fila = []; return e; }
+    if (e.mes === e.ate - 2) e.fila.push({ id: 'p-campanha' });
+    e.crise = e.fila.shift() || tiraCrise(e) || Mundo.proposta(e); return e;
+  }
+  return { MANDATO, VERSAO, LIMITE_DIVIDA, FAIXA, ORCAMENTO, ACOES, OBJETIVOS, NIVEIS, nivel, lim, copia, pais, dado, sorteia, muda, aplica, marco, cansa, peso, sistema, confere, cresceu, normal, nova, roteiro, acoes, agir, orcamento, decide, contas, avanca, segue, partesVoto };
+})();

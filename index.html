@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Chefe de Estado</title>
+<meta name="description" content="Jogo de geopolítica em português. A pessoa escolhe um país de verdade, um cenário (mundo de hoje, inteligência artificial, pandemia, zumbis, alienígenas ou desastres), a dificuldade e a aparência do seu governante, e governa por 48 meses: crises ilustradas, orçamento, ações, diplomacia, ONU, guerras, jornal do mês e votação no fim, tudo num mapa-múndi com bandeiras. Parecido com um simulador de presidente.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#16263a">
+<link rel="stylesheet" href="letras.css">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<canvas id="mapa" tabindex="0" role="application" aria-label="Mapa-múndi. Setas movem, mais e menos aproximam e afastam, Enter abre o país do centro. Para achar pelo nome, use o botão Procurar país."></canvas>
+<canvas id="vivo" aria-hidden="true"></canvas>
+<header id="alto" hidden></header>
+<main id="painel" hidden></main>
+<div id="legenda" hidden>Relação com você<i></i><span><span>Péssima</span><span>Ótima</span></span></div>
+<div id="zoom">
+  <button id="mais" type="button" aria-label="Aproximar"><svg class="linha" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+  <button id="menos" type="button" aria-label="Afastar"><svg class="linha" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+</div>
+<section id="palco" hidden></section>
+<div id="avisos" role="status" aria-live="polite"></div>
+<dialog id="caixa"></dialog>
+<template id="creditos">
+  <h2 tabindex="-1">Fontes e créditos</h2>
+  <div class="texto">
+    <p>Os países, as bandeiras e os números são reais. Os governantes, as crises e as notícias da Gazeta do Mundo são inventados. Os desenhos foram feitos para este jogo.</p>
+    <p>As fronteiras em disputa seguem o ponto de vista do Brasil. Países muito pequenos ainda não entraram.</p>
+    <p><b>Mapa e capitais:</b> <a href="https://www.naturalearthdata.com" target="_blank" rel="noopener">Natural Earth</a>, domínio público.</p>
+    <p><b>Números:</b> <a href="https://data.worldbank.org" target="_blank" rel="noopener">Banco Mundial</a>, Indicadores do Desenvolvimento Mundial, licença <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, sempre o ano mais novo que existe para cada país. Os militares incluem forças de apoio.</p>
+    <p>As notas de forças e o que sobra ou falta são contas do jogo feitas com esses números. Onde o dado falta ou vem errado, o jogo usa estimativas: Taiwan, Coreia do Norte, Líbia, Palestina, Sudão do Sul, Venezuela, Cuba, Guiné Equatorial, Somália, Chade e Eritreia.</p>
+    <p><b>Bandeiras:</b> <a href="https://github.com/lipis/flag-icons" target="_blank" rel="noopener">flag-icons</a>, © 2013 Panayiotis Lipiridis, licença MIT.</p>
+    <p><b>Relevo:</b> calculado a partir da imagem de altitude do <a href="https://github.com/vasturiano/three-globe" target="_blank" rel="noopener">three-globe</a>, de Vasco Asturiano, licença MIT.</p>
+    <p><b>Letras:</b> Cabin, Cabin Condensed e Libre Caslon Text, licença aberta OFL.</p>
+  </div>
+</template>
+<noscript>Este jogo precisa de JavaScript ligado no navegador.</noscript>
+<script src="paises.js"></script>
+<script src="mapa.js"></script>
+<script src="crises.js"></script>
+<script src="cenarios.js"></script>
+<script src="noticias.js"></script>
+<script src="regras.js"></script>
+<script src="computador.js"></script>
+<script src="guerra.js"></script>
+<script src="rostos.js"></script>
+<script src="cenas.js"></script>
+<script src="cenas-lista.js"></script>
+<script src="icones.js"></script>
+<script src="sons.js"></script>
+<script src="globo.js"></script>
+<script src="vivo.js"></script>
+<script src="nuvem.js"></script>
+<script src="tela.js"></script>
+<script src="governo.js"></script>
+<script src="exterior.js"></script>
+<script src="final.js"></script>
+<script src="inicio.js"></script>
+</body>
+</html>

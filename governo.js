@@ -1,0 +1,115 @@
+// As telas do seu governo: o mês, a crise, as ações, o orçamento, os medidores, o jornal, as metas e a conselheira.
+const Governo = (() => {
+  const T = Tela, { texto, data, MED, MEDS, valor, bom, sinal, nomeDe, iconeDe, previa, efeitos, motivos, titulo, band, PAIS, em } = T, e = () => T.jogo, cen = () => CENARIOS[e().cen], lista = l => l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' e ' + l[l.length - 1];
+
+  // ---------- a conselheira: a dica mais urgente do momento, com o botão que leva à tela certa ----------
+  function conselho() {
+    const j = e(), no = j.mes - j.inicio, c = Regras.contas(j), p = cen().perigo, r = j.rival && PAIS[j.rival], rr = r ? Mundo.relacao(j, j.rival) : 0, g = j.guerras.slice().sort((a, b) => a.frente - b.frente)[0], suas = Object.values(cen().acoes || {}).map(a => `“${a.nome}”`), l = [];
+    const poe = (t, tela, bt, h = 0) => l.push({ t, tela, bt, h });
+    if (g && g.frente < -45) poe(`As tropas ${T.com('do', PAIS[g.com])} estão chegando perto da capital. Peça paz, mesmo pagando.`, 'guerra:' + g.com, 'Ver a guerra', -2);
+    if (j.baixa) poe(`Faltam ${T.vezes(3 - j.baixa, 'mês', 'meses')} para o governo cair. Precisamos de aprovação acima de 10, já.`, 'acoes', 'Ver as ações', -2);
+    if (j.caixa < -15) poe('Quase ninguém mais empresta dinheiro para nós. Suba os impostos ou corte gastos.', 'orcamento', 'Abrir o orçamento', -2);
+    if (j.tensao > 75) poe('O mundo está por um fio. Uma cúpula, um pacto ou o corte de armas na ONU baixam a tensão.', 'onu', 'Ir para a ONU', -2);
+    if (p && j.perigo > 62) poe(`${p.nome} já passou de ${Math.floor(j.perigo / 10) * 10}.${suas.length ? ` As ações ${lista(suas)} seguram isso.` : ''}`, 'acoes', 'Ver as ações', -1);
+    if (j.aprov < 25) poe('O povo está perdendo a paciência. Programa social e mais saúde ajudam.', 'acoes', 'Ver as ações', -1);
+    if (j.mandato === 1) {
+      if (no === 0) poe('Cada escolha mexe nos medidores do alto da tela. As setinhas mostram para onde: verde é bom, vermelho é ruim.', j.crise ? 'crise' : 'acoes', j.crise ? 'Decidir' : 'Ver as ações', 1);
+      if (no === 1) poe('Você tem 3 ações por mês. Obras e reformas demoram, mas rendem. Comece cedo.', 'acoes', 'Ver as ações', 1);
+      if (no === 2) poe('O orçamento muda sem gastar ação. Um pouco mais para obras acelera a economia.', 'orcamento', 'Abrir o orçamento', 1);
+      if (no === 3) poe('Acordos comerciais fazem a economia crescer todo mês. Procure quem precisa do que a gente tem.', 'mundo', 'Ver os países', 1);
+      if (no === 5) poe('De vez em quando, confira as metas: o objetivo cumprido vale votos.', 'metas', 'Ver as metas', 1);
+    }
+    if (r && rr < -45 && !g) poe(`O governo ${T.com('do', r)} está cada vez mais contra nós. Visitas e um pacto evitam uma guerra.`, 'pais:' + r.id, 'Ver o país', -1);
+    if (g && Guerra.chance(j, g, 'empate').chance > .6) poe(`O outro lado parece aceitar a paz com ${T.O(PAIS[g.com])}. É uma boa hora.`, 'guerra:' + g.com, 'Ver a guerra', 1);
+    if (c.saldo < -.1 && j.caixa < 1) poe(`O caixa perde US$ ${T.trocado(c.saldo)} por mês. Assim a dívida chega.`, 'orcamento', 'Abrir o orçamento', -1);
+    if (j.outras.length && !j.feitas.includes('media') && j.prest > 55) poe('Há uma guerra entre outros países, e eles ouvem você. Que tal mediar a paz?', 'guerras', 'Ver as guerras', 1);
+    if (j.ate - j.mes === 8) poe('Faltam 8 meses para a votação. Tudo o que subir a aprovação agora vira voto.', 'metas', 'Ver as metas', 1);
+    if (j.caixa > 6 && no > 6) poe('O cofre está cheio. Dinheiro parado não ganha voto: dá para investir.', 'acoes', 'Ver as ações', 1);
+    return l[0];
+  }
+  const balao = () => { const d = T.dados.semDicas ? null : conselho(); return d ? `<div class="conselho"><span class="retrato">${Rostos.conselheira(d.h || 1)}</span><p>${d.t} <button type="button" class="elo" data-g="${d.tela}">${d.bt}</button></p></div>` : ''; };
+
+  // ---------- o mês ----------
+  function progresso(j) { const o = Regras.OBJETIVOS[j.obj].ve(j); if (o.feito) return 1; const l = o.itens.map(([, v, m, , menor]) => menor ? (v < m ? 1 : Math.max(0, 1 - (v - m) / (100 - m))) : Math.max(0, Math.min(1, v / m))); return Math.min(.99, l.reduce((t, x) => t + x, 0) / l.length); }
+  function casa() {
+    const j = e(); if (!j) return T.acoes.capa(); if (j.fim) return T.acoes.fim(); T.relacoes(false); Mapa.seleciona(null); Vivo.foco(null);
+    const r = Regras.roteiro(j), c = Regras.contas(j), n = j.acoes, g = j.guerras.length, mundo = g ? 'Em guerra' : j.outras.length ? 'Guerra lá fora' : j.rival ? 'Há um rival' : T.vezes(j.trat.length, 'tratado', 'tratados');
+    T.mostra(`${r ? `<button type="button" class="cartaz" data-g="crise" data-som="abre"><span class="foto">${T.cena(r.id, r.q)}</span><span class="fala"><small>${r.proposta ? 'Precisa da sua resposta' : 'Precisa da sua decisão'}</small><b>${r.t}</b></span>${Icone('segue')}</button>` : g ? `<button type="button" class="cartaz luta" data-g="guerra:${j.guerras[0].com}"><span class="foto">${T.cena('guerra', { A: j.guerras[0].com })}</span><span class="fala"><small>${j.guerras[0].frente > 12 ? 'Suas tropas avançam' : j.guerras[0].frente < -12 ? 'As tropas deles avançam' : 'Ninguém está ganhando'}</small><b>Guerra com ${T.O(PAIS[j.guerras[0].com])}</b></span>${Icone('segue')}</button>` : `<div class="cartaz calmo"><span class="foto">${T.cena('palacio')}</span><span class="fala"><small>Mês ${j.mes - j.inicio + 1} de ${Regras.MANDATO}</small><b>Mês tranquilo</b></span></div>`}
+      ${balao()}<nav class="mesa" aria-label="Seu governo">
+        <button type="button" data-g="acoes">${Icone('acoes')}<b>Ações</b><small class="pips" aria-label="${T.vezes(n, 'ação livre', 'ações livres')}">${[0, 1, 2].map(i => `<i class="${i < n ? 'tem' : ''}"></i>`).join('')}</small></button>
+        <button type="button" data-g="orcamento">${Icone('orcamento')}<b>Orçamento</b><small class="${c.saldo >= 0 ? 'bom' : 'ruim'}">${c.saldo >= 0 ? '+' : '−'}${T.trocado(c.saldo)}</small></button>
+        <button type="button" data-g="mundo">${Icone('mundo')}<b>Mundo</b><small class="${g ? 'ruim' : ''}">${mundo}</small></button>
+        <button type="button" data-g="jornal" data-som="pagina">${Icone('jornal')}<b>Jornal</b><small>${j.noticias.length ? T.vezes(j.noticias.length, 'notícia', 'notícias') : 'Notícias'}</small></button>
+        <button type="button" data-g="metas">${Icone('metas')}<b>Metas</b><small>${Regras.OBJETIVOS[j.obj].ve(j).feito ? 'No rumo' : Math.round(progresso(j) * 100) + '%'}</small></button></nav>
+      ${r ? `<button type="button" class="principal" data-g="crise" data-som="abre">${r.proposta ? 'Responder' : 'Decidir'}: ${r.t}</button>` : `<button type="button" class="principal" data-g="avanca" data-som="pagina">${j.mes + 1 >= j.ate ? 'Ir para a votação' : 'Avançar para ' + T.MESES[(j.mes + 1) % 12].toLowerCase()}</button>`}`, { classe: 'casa' });
+  }
+
+  // ---------- crises e propostas ----------
+  const pessoa = id => { const p = PAIS[id], r = Mundo.relacao(e(), id), nome = Mundo.LIDERES[id]; return `<div class="pessoa"><span class="retrato">${nome ? Rostos.svg(id, Rostos.humor(r)) : band(p)}</span><span><b>${nome || T.O(p)[0].toUpperCase() + T.O(p).slice(1)}</b><small>${band(p)} ${nome ? T.curto(p) + '. ' : ''}Relação ${T.acoes.palavra(r)}</small></span></div>`; };
+  function crise() {
+    const j = e(), r = Regras.roteiro(j); if (!r) return casa(); T.fecha();
+    const donos = ['A', 'B'].filter(k => r.q[k] && (r.x.includes(':' + k + '}') || r.proposta)); if (donos[0]) { Mapa.seleciona(r.q[donos[0]]); Mapa.mostra(r.q[donos[0]]); }
+    T.mostra(`<div class="quadro">${T.cena(r.id, r.q, r.t)}<button type="button" class="fecha" data-g="casa" data-som="fecha" aria-label="Voltar ao mês">${Icone('fecha')}</button></div><div class="corpo"><h2 tabindex="-1">${r.t}</h2><p class="historia">${texto(r.x, r.q)}</p>${r.proposta && r.q.A ? pessoa(r.id === 'p-mediador' ? r.q.B : r.q.A) : ''}
+      <div class="escolhas">${r.op.map((o, i) => `<button type="button" data-g="decide:${i}" data-som="carimbo"><b>${texto(o.t, r.q)}</b>${o.nota ? `<span class="nota">${o.nota}</span>` : ''}${previa(o.ef, r.q, o.depois)}</button>`).join('')}</div></div>`, { classe: 'cheio' });
+  }
+  const saldoDe = f => f.reduce((t, [k, v]) => t + (bom(k, v) ? 1 : -1) * Math.abs(v) * (k === 'caixa' ? 14 : k === 'eco' ? 6 : k.startsWith('rel') ? .25 : 1), 0);
+  const reage = f => setTimeout(() => Sons.toca(saldoDe(f) >= 0 ? 'bom' : 'ruim'), 330);
+  function decide(i) {
+    const r = Regras.roteiro(e()); if (!r) return casa(); const d = Regras.decide(e(), +i), g = e().guerras.length; T.poe(d.e); Mapa.seleciona(null); if (d.e.guerras.length > g) Sons.toca('guerra'); else reage(d.feito);
+    T.mostra(`<div class="quadro">${T.cena(r.id, r.q)}<b class="carimbo">Decidido</b></div><div class="corpo"><h2 tabindex="-1">${texto(d.titulo, d.quem)}</h2><p class="historia">${texto(d.texto, d.quem)}</p>${efeitos(d.feito, d.quem)}<div class="rodape"><button type="button" class="principal" data-g="casa">Continuar</button></div></div>`, { classe: 'decidido' });
+  }
+
+  // ---------- ações ----------
+  let feitas = {}, doMes = -1;
+  function acoes() {
+    const j = e(), l = Regras.acoes(j), grupos = [...new Set(l.map(a => a.grupo))]; if (doMes !== j.mes) { feitas = {}; doMes = j.mes; }
+    const y = T.painel.classList.contains('lista-acoes') ? T.painel.scrollTop : 0;
+    T.mostra(`${titulo('Ações do mês', 'casa', 'acoes')}<div class="corpo"><p class="apoio livres"><span class="pips">${[0, 1, 2].map(i => `<i class="${i < j.acoes ? 'tem' : ''}"></i>`).join('')}</span>${j.acoes ? `Você ainda pode fazer ${j.acoes === 1 ? 'uma' : j.acoes === 2 ? 'duas' : 'três'}. Acordos, visitas e pedidos de paz também contam.` : 'As três ações deste mês já foram.'}</p>
+      ${grupos.map(g => `<h3>${g}</h3><div class="acoes">${l.filter(a => a.grupo === g).map(a => `<button type="button" data-g="age:${a.id}" data-som="nenhum" class="${a.feita ? 'feita' : ''}" ${a.pode ? '' : 'disabled'}>${Icone(a.id === 'alianca' ? 'defesa' : a.id)}<span><b>${a.nome}</b>${a.feita ? (feitas[a.id] ? `<small>Feito neste mês</small>${efeitos(feitas[a.id])}` : '<small>Feito neste mês</small>') : `${a.sobre ? `<small>${a.sobre}</small>` : ''}${previa({ ...(a.custo && { caixa: -a.custo }), ...a.ef })}${a.forte < .6 ? '<small class="fraca">Efeito fraco: usada há pouco tempo.</small>' : ''}`}</span></button>`).join('')}</div>`).join('')}</div>`, { classe: 'cheio lista-acoes', rola: y, foco: !y });
+  }
+  function age(id) { const r = Regras.agir(e(), id); if (!r.feito.length) return; feitas[id] = r.feito; T.poe(r.e); Sons.toca(['obra', 'social', 'equipamento', 'energia', 'comida', 'industria', 'tecnologia'].includes(id) ? 'moeda' : 'carimbo'); if (r.e.fim) return casa(); acoes(); T.painel.querySelector(`[data-g="age:${id}"]`)?.focus({ preventScroll: true }); }
+
+  // ---------- orçamento ----------
+  const area = { imposto: 'caixa', saude: 'ajuda', obras: 'obra', defesa: 'forca', social: 'social' };
+  function orcamento() {
+    const j = e(), c = Regras.contas(j), y = T.painel.classList.contains('lista-orc') ? T.painel.scrollTop : 0, sai = -c.gastos - c.juros - c.guerra, m = Math.max(c.impostos, sai);
+    T.mostra(`${titulo('Orçamento', 'casa', 'orcamento')}<div class="corpo"><div class="balanco"><p class="${c.saldo >= 0 ? 'bom' : 'ruim'}">${c.saldo >= 0 ? 'Sobram' : 'Faltam'} <b>${T.dinheiro(Math.abs(c.saldo))}</b> por mês</p><div><span>Entra</span><i><u class="entra" style="width:${c.impostos / m * 100}%"></u></i><b>${T.trocado(c.impostos)}</b></div><div><span>Sai</span><i><u class="sai" style="width:${sai / m * 100}%"></u></i><b>${T.trocado(sai)}</b></div></div>
+      <p class="apoio">Mudar não gasta ação, e o efeito chega aos poucos.${c.juros ? ` Os juros da dívida levam US$ ${T.trocado(c.juros)} por mês.` : ''}${c.guerra ? ` As tropas em guerra custam US$ ${T.trocado(c.guerra)}.` : ''}</p>
+      ${Object.entries(Regras.ORCAMENTO).map(([k, o]) => { const n = j.orc[k], ef = { ...(o.eco[n] && { eco: o.eco[n] }), ...(o.aprov[n] && { aprov: o.aprov[n] }), ...(k === 'defesa' && n !== 1 && { forca: (n - 1) * 8 }), ...(cen().perigo?.area === k && n !== 1 && { perigo: (1 - n) * 6 }) }; return `<fieldset><legend>${Icone(area[k])}${o.nome}<small>US$ ${T.trocado(o.caixa[n] / 12)} por mês</small></legend><div class="niveis">${o.niveis.map((t, i) => `<button type="button" data-g="nivel:${k}:${i}" aria-pressed="${n === i}">${t}</button>`).join('')}</div>${Object.keys(ef).length ? previa(ef) : `<p class="nota">${o.sobre}${cen().perigo?.area === k ? ` Também segura “${cen().perigo.nome}”.` : ''}</p>`}</fieldset>`; }).join('')}</div>`, { classe: 'cheio lista-orc', rola: y, foco: !y });
+  }
+  function nivel(k, i) { T.poe(Regras.orcamento(e(), k, +i)); orcamento(); T.painel.querySelector(`[data-g="nivel:${k}:${i}"]`)?.focus({ preventScroll: true }); }
+
+  // ---------- um medidor por dentro ----------
+  function medidor(k) {
+    const j = e(), agora = j.porque[k] || [], p = k === 'perigo', suas = Object.values(cen().acoes || {}).map(a => `“${a.nome}”`);
+    T.mostra(`${titulo(nomeDe(k), 'casa', p ? 'perigo-' + j.cen : k)}<div class="corpo"><p class="grande">${valor(k, j[k])}</p><p class="apoio">${p ? `Cresce todo mês. Se chegar a 100, a partida acaba.${suas.length ? ` As ações ${lista(suas)} seguram.` : ''} ${Regras.ORCAMENTO[cen().perigo.area].nome} no orçamento também.` : MED[k][1]}</p>${T.grafico(k, 'Desde a posse')}${agora.length ? `<h3>Neste mês</h3>${motivos(k, agora)}` : ''}${j.mes && (j.ultimo[k] || []).length ? `<h3>No mês passado</h3>${motivos(k, j.ultimo[k])}` : ''}</div>`, { classe: 'cheio' });
+  }
+
+  // ---------- o jornal ----------
+  const FOTOS = [[/atacaram o seu território/, 'guerra'], [/acordo comercial/, 'p-comercio'], [/começou uma guerra|começou a guerra/i, 'fogocruzado'], [/terminou com um tratado|deixou de tratar/, 'p-paz'], [/começou a disputar/, 'p-reclama'], [/tropas .*(avançaram|empurraram)|linha de frente/i, 'guerra'], [/aplicou sanções|proibiu a entrada/, 'p-sancao'], [/diplomatas|espionagem/, 'espiao'], [/estudantes/, 'celular'], [/descoberta em conjunto/, 'remedio'], [/treinaram juntas/, 'base'], [/dinheiro para a defesa/, 'parlamento'], [/construir um porto/, 'p-comercio'], [/embaixadores|marcaram uma conversa/, 'p-pacto'], [/mediar|sem acordo/, 'p-mediador'], [/prisioneiros/, 'p-paz'], [/quase bateram/, 'navio'], [/onda de calor/, 'quente'], [/safra/, 'gafanhotos'], [/seca /, 'des-seca'], [/oleoduto/, 'oleo'], [/campo de gás/, 'gas'], [/greve/, 'greve'], [/Marte/, 'lua'],
+    [/venceu os melhores cientistas/, 'ia-ministro'], [/limitar as máquinas/, 'p-alianca'], [/alarme falso/, 'radar'], [/nenhum funcionário/, 'robos'], [/variante|casos caíram/, 'gripe'], [/fórmula de um remédio/, 'pan-vacina'], [/portos fechados/i, 'cerco'], [/multidão de zumbis/, 'zum-portao'], [/ilha livre/, 'zum-ilha'], [/testam uma cura/, 'zum-cura'], [/rádios/, 'p-socorro'], [/nave enorme|mais naves/, 'ali-traidor'], [/derrubaram uma nave/, 'ali-nave'], [/sinal vindo do espaço/, 'ali-mensagem'], [/furacão/, 'des-furacao'], [/vulcão/, 'des-vulcao'], [/resgate|terremoto/, 'des-terremoto']];
+  const foto = n => n.c && Cenas.LISTA[n.c] ? n.c : (FOTOS.find(f => f[0].test(n.x)) || [, 'onu'])[1];
+  const deles = n => [n.A, n.B].filter((id, i, l) => id && PAIS[id] && l.indexOf(id) === i).map(id => band(PAIS[id])).join('');
+  function capaDoJornal(j, virada) {
+    const l = j.noticias.slice().sort((a, b) => (b.seu ? 40 + Math.abs(saldoDe(b.feito || [])) : Math.abs(saldoDe(b.feito || []))) - (a.seu ? 40 + Math.abs(saldoDe(a.feito || [])) : Math.abs(saldoDe(a.feito || [])))), [m, ...outras] = l, tam = m ? texto(m.x, m).length : 0;
+    return `<header class="gazeta"><h2 tabindex="-1">Gazeta do Mundo</h2><p><span>${data(j.mes)}</span><span>Notícias inventadas pelo jogo</span></p></header>${m ? `<article class="manchete"><h3 class="${tam > 90 ? 'longa' : ''}">${texto(m.x, m)}</h3><div class="foto">${T.cena(foto(m), m.seu ? m : { ...m, M: m.B || m.A })}</div><p class="quem">${m.seu ? '<b>Sobre o seu país</b>' : deles(m)}</p>${efeitos(m.feito || [], m)}</article>` : `<article class="manchete"><h3>Começa um novo governo ${T.com('no', T.meu)}</h3><div class="foto">${T.cena('posse')}</div></article>`}${outras.length ? `<ul class="breves">${outras.map(n => `<li>${n.seu ? band(T.meu) : deles(n)}<div><p>${texto(n.x, n)}</p>${efeitos(n.feito || [], n)}</div></li>`).join('')}</ul>` : ''}`;
+  }
+  function reais() { return e().cen === 'hoje' ? `<section class="reais"><h3>E no mundo de verdade</h3><p class="nota">Estas aconteceram mesmo. Resumidas pelo jogo em ${NOTICIAS_REAIS.conferidas}. Não mudam a partida.</p><ul>${NOTICIAS_REAIS.itens.map(n => `<li>${n.p.map(id => band(PAIS[id])).join('')}<p>${n.x} <a href="${n.url}" target="_blank" rel="noopener">${n.fonte}</a>, ${n.dia}.</p></li>`).join('')}</ul></section>` : ''; }
+  function jornal() { T.mostra(`${capaDoJornal(e())}${reais()}<div class="rodape"><button type="button" class="principal" data-g="casa">Fechar o jornal</button></div>`, { classe: 'cheio jornal' }); }
+  function avanca() {
+    const antes = e(); if (antes.crise) return crise(); const j = Regras.avanca(antes); T.poe(j); if (j.fim) return T.acoes.fim(); const ks = [...(cen().perigo ? ['perigo'] : []), ...MEDS];
+    if (j.guerras.some(g => g.de === 'eles' && g.desde === j.mes) || j.guerras.length > antes.guerras.length) setTimeout(() => Sons.toca('guerra'), 250); else if (j.baixa || j.tensao > 85 || j.perigo > 85) setTimeout(() => Sons.toca('alerta'), 300);
+    const arr = (k, v) => k === 'eco' ? Math.round(v * 10) / 10 : Math.round(v);
+    T.mostra(`${capaDoJornal(j, 1)}<h3 class="secao">O que mudou no mês</h3><ul class="mudou">${ks.map(k => { const d = k === 'caixa' ? j[k] - antes[k] : arr(k, j[k]) - arr(k, antes[k]), z = Math.abs(d) < (k === 'caixa' ? .003 : .05); return `<li><button type="button" data-g="medidor:${k}">${iconeDe(k)}<span>${nomeDe(k)}</span><b>${T.breve(k, j[k])}</b><small class="${z ? '' : bom(k, d) ? 'bom' : 'ruim'}">${z ? 'igual' : k === 'caixa' ? (d > 0 ? '+' : '−') + T.trocado(d) : sinal(k, d)}</small></button></li>`; }).join('')}</ul><p class="nota">Toque num medidor para ver de onde veio a mudança.</p><div class="rodape"><button type="button" class="principal" data-g="casa">Continuar</button></div>`, { classe: 'cheio jornal vira' });
+  }
+
+  // ---------- metas e previsão da votação ----------
+  function metas() {
+    const j = e(), O = Regras.OBJETIVOS[j.obj], o = O.ve(j), partes = Regras.partesVoto(j), pct = Math.max(8, Math.min(92, 50 + partes.reduce((t, p) => t + p[1], 0))), falta = j.ate - j.mes, quem = { eleicao: 'Quem decide é o povo, nas urnas.', parlamento: 'Quem decide é o parlamento, de olho nas pesquisas.', partido: 'Quem decide é o congresso do partido.' }[Regras.sistema(j.pais)];
+    T.mostra(`${titulo('Metas', 'casa', 'metas')}<div class="corpo"><section class="objetivo"><h3>${O.nome}${o.feito ? '<em>Cumprido até aqui</em>' : ''}</h3><p class="apoio">${O.sobre}</p>${o.itens.map(([n, v, m, u, menor]) => { const max = menor ? 100 : Math.max(m * 1.25, v, 1), f = x => T.num(x, u ? 1 : 0) + u; return `<div class="meta ${(menor ? v < m : v >= m) ? 'ok' : ''}"><p><span>${n}</span><b>${f(v)}</b></p><i><u style="width:${Math.max(0, Math.min(100, v / max * 100))}%"></u><s style="left:${Math.min(100, m / max * 100)}%"></s></i><small>${menor ? 'Precisa ficar abaixo de' : 'Meta:'} ${f(m)}</small></div>`; }).join('')}${o.aviso ? `<p class="aviso">${o.aviso}</p>` : ''}<p class="nota">Cumprir o objetivo vale 5 pontos na votação.</p></section>
+      <section><h3>Se a votação fosse hoje</h3><p class="grande ${pct >= 50 ? 'bom' : 'ruim'}">${T.num(pct)}%</p><div class="urna"><u style="width:${pct}%"></u><s></s></div><p class="apoio">Você precisa de 50%. A votação é em ${data(j.ate).toLowerCase()}, daqui a ${T.vezes(falta, 'mês', 'meses')}. ${quem}</p><ul class="motivos">${partes.sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).map(([n, v]) => `<li><span>${n}</span><b class="${v > 0 ? 'bom' : 'ruim'}">${sinal('aprov', v)}</b></li>`).join('')}</ul></section></div>`, { classe: 'cheio' });
+  }
+
+  em('casa', casa); em('crise', crise); em('decide', decide); em('acoes', acoes); em('age', age); em('orcamento', orcamento); em('nivel', nivel); em('medidor', medidor); em('jornal', jornal); em('avanca', avanca); em('metas', metas);
+  return { pessoa, progresso, reage, foto, lista };
+})();

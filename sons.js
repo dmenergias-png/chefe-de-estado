@@ -1,0 +1,21 @@
+// Os sons do jogo, feitos na hora pelo navegador. Só tocam depois de um toque da pessoa, e podem ser desligados no menu.
+const Sons = (() => {
+  let ctx = null, saida = null, mudo = false;
+  try { mudo = localStorage.getItem('chefe-de-estado-mudo') === '1'; } catch {}
+  function liga() { if (mudo) return null; try { if (!ctx) { ctx = new (window.AudioContext || window.webkitAudioContext)(); saida = ctx.createGain(); saida.gain.value = .5; const c = ctx.createDynamicsCompressor(); saida.connect(c); c.connect(ctx.destination); } if (ctx.state === 'suspended') ctx.resume(); return ctx; } catch { return null; } }
+  // uma nota: frequência, começo, duração, tipo de onda, volume e para onde a frequência escorrega
+  function nota(f, t = 0, d = .15, tipo = 'sine', v = .5, ate) { const a = ctx.currentTime + t, o = ctx.createOscillator(), g = ctx.createGain(); o.type = tipo; o.frequency.setValueAtTime(f, a); if (ate) o.frequency.exponentialRampToValueAtTime(ate, a + d); g.gain.setValueAtTime(.0001, a); g.gain.exponentialRampToValueAtTime(v, a + .012); g.gain.exponentialRampToValueAtTime(.0001, a + d); o.connect(g); g.connect(saida); o.start(a); o.stop(a + d + .03); }
+  let chiado = null;
+  function ruido(t, d, f, q, v, tipo = 'bandpass', ate) { if (!chiado) { chiado = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const c = chiado.getChannelData(0); for (let i = 0; i < c.length; i++) c[i] = Math.random() * 2 - 1; } const a = ctx.currentTime + t, s = ctx.createBufferSource(), b = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = chiado; s.loop = true; b.type = tipo; b.frequency.setValueAtTime(f, a); if (ate) b.frequency.exponentialRampToValueAtTime(ate, a + d); b.Q.value = q; g.gain.setValueAtTime(.0001, a); g.gain.exponentialRampToValueAtTime(v, a + Math.min(.03, d / 4)); g.gain.exponentialRampToValueAtTime(.0001, a + d); s.connect(b); b.connect(g); g.connect(saida); s.start(a, Math.random() * .5); s.stop(a + d + .03); }
+  const SOM = {
+    clique() { nota(620, 0, .06, 'triangle', .42, 480); }, abre() { ruido(0, .16, 900, .8, .5, 'bandpass', 2600); }, fecha() { ruido(0, .12, 2200, .8, .4, 'bandpass', 800); },
+    pagina() { ruido(0, .26, 1500, .6, .5, 'bandpass', 4200); ruido(.12, .16, 3000, .8, .32, 'bandpass', 1400); }, carimbo() { nota(150, 0, .16, 'sine', .95, 58); ruido(0, .07, 500, .7, .5, 'lowpass'); },
+    moeda() { nota(1320, 0, .09, 'triangle', .3); nota(1760, .07, .2, 'triangle', .3); }, bom() { nota(523, 0, .14, 'triangle', .34); nota(659, .08, .14, 'triangle', .34); nota(784, .16, .26, 'triangle', .36); },
+    ruim() { nota(330, 0, .18, 'triangle', .34); nota(262, .13, .32, 'triangle', .36, 236); }, alerta() { for (const t of [0, .22]) { nota(740, t, .12, 'square', .13); nota(587, t + .1, .12, 'square', .13); } }, tique() { nota(1500, 0, .03, 'square', .12); },
+    nao() { nota(196, 0, .13, 'sawtooth', .16); nota(174, .12, .2, 'sawtooth', .16); }, aceito() { nota(392, 0, .1, 'triangle', .3); nota(523, .09, .1, 'triangle', .3); nota(784, .18, .3, 'triangle', .34); },
+    aplauso() { for (let i = 0; i < 34; i++) ruido(Math.random() * 1.5, .05, 900 + Math.random() * 1600, 1.2, .1 + Math.random() * .14); }, guerra() { for (const t of [0, .28, .56, .7, .84]) { nota(92, t, .24, 'sine', .9, 44); ruido(t, .06, 260, .7, .34, 'lowpass'); } nota(220, .9, .7, 'sawtooth', .13, 208); nota(165, .9, .7, 'sawtooth', .13, 156); },
+    vitoria() { [[523, 0], [523, .15], [523, .3], [698, .45], [880, .72], [784, .9], [1047, 1.08]].forEach(([f, t], i) => { nota(f, t, i === 6 ? .9 : .2, 'triangle', .36); nota(f / 2, t, i === 6 ? .9 : .2, 'square', .07); }); this.aplauso(); }, derrota() { [[392, 0], [370, .32], [349, .64], [294, .96]].forEach(([f, t], i) => { nota(f, t, i === 3 ? 1.1 : .36, 'triangle', .32); nota(f / 2, t, i === 3 ? 1.1 : .36, 'sine', .3); }); },
+    posse() { [[392, 0], [523, .16], [659, .32], [784, .5]].forEach(([f, t], i) => { nota(f, t, i === 3 ? .7 : .2, 'triangle', .34); nota(f * 1.5, t, i === 3 ? .7 : .16, 'sine', .12); }); this.aplauso(); }
+  };
+  return { toca(n) { if (!liga() || !SOM[n]) return; try { SOM[n](); } catch {} }, get mudo() { return mudo; }, troca() { mudo = !mudo; try { localStorage.setItem('chefe-de-estado-mudo', mudo ? '1' : '0'); } catch {} if (mudo) ctx?.suspend(); else this.toca('bom'); return mudo; } };
+})();
